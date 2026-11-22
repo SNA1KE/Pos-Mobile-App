@@ -1,8 +1,8 @@
 buildscript {
     ext {
-        buildToolsVersion = "37.0.0"
+        buildToolsVersion = "36.0.0"
         minSdkVersion = 24
-        compileSdkVersion = 37
+        compileSdkVersion = 36
         targetSdkVersion = 36
         ndkVersion = "27.1.12297006"
         kotlinVersion = "2.2.0"
@@ -19,3 +19,13 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+// WatermelonDB 0.28 (native/android) references its library BuildConfig. AGP 8+
+// disables BuildConfig generation for library modules by default, so enable it for
+// autolinked libraries that still rely on it. This is a build compatibility setting,
+// not an application behavior change.
+subprojects { subproject ->
+    subproject.plugins.withId("com.android.library") {
+        subproject.android.buildFeatures.buildConfig = true
+    }
+}
