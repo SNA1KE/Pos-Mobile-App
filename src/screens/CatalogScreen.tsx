@@ -1,5 +1,11 @@
 import type { Database } from '@nozbe/watermelondb';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -57,7 +63,10 @@ export function CatalogScreen({ db, config, onSignedOut }: Props) {
 
   const refresh = useCallback(async () => {
     try {
-      const [items, last] = await Promise.all([loadCatalog(db), readLastSyncedAt(db)]);
+      const [items, last] = await Promise.all([
+        loadCatalog(db),
+        readLastSyncedAt(db),
+      ]);
       if (mounted.current) {
         setEntries(items);
         setLastSyncedAt(last);
@@ -142,7 +151,7 @@ export function CatalogScreen({ db, config, onSignedOut }: Props) {
   }, [runSync]);
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (next) => {
+    const subscription = AppState.addEventListener('change', next => {
       const wasActive = appActive.current;
       appActive.current = next === 'active';
 
@@ -169,7 +178,10 @@ export function CatalogScreen({ db, config, onSignedOut }: Props) {
     };
   }, [runSync]);
 
-  const visibleEntries = useMemo(() => searchCatalog(entries, query), [entries, query]);
+  const visibleEntries = useMemo(
+    () => searchCatalog(entries, query),
+    [entries, query],
+  );
 
   function manualSync() {
     retryAttempt.current = 0;
@@ -225,7 +237,11 @@ export function CatalogScreen({ db, config, onSignedOut }: Props) {
             <Text style={styles.title}>Products</Text>
             <Text style={styles.store}>Store {config.storeId.slice(0, 8)}</Text>
           </View>
-          <Pressable accessibilityRole="button" onPress={confirmSignOut} style={styles.linkButton}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={confirmSignOut}
+            style={styles.linkButton}
+          >
             <Text style={styles.linkText}>Disconnect</Text>
           </Pressable>
         </View>
@@ -243,7 +259,11 @@ export function CatalogScreen({ db, config, onSignedOut }: Props) {
               {statusLine}
             </Text>
             {error ? (
-              <Text numberOfLines={2} style={styles.errorDetail} testID="sync-error">
+              <Text
+                numberOfLines={2}
+                style={styles.errorDetail}
+                testID="sync-error"
+              >
                 {error}
               </Text>
             ) : null}
@@ -252,14 +272,21 @@ export function CatalogScreen({ db, config, onSignedOut }: Props) {
           {syncState === 'syncing' ? (
             <ActivityIndicator color="#18181b" />
           ) : syncState === 'unauthorized' ? (
-            <Pressable accessibilityRole="button" onPress={confirmSignOut} style={styles.smallButton}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={confirmSignOut}
+              style={styles.smallButton}
+            >
               <Text style={styles.smallButtonText}>Re-enroll</Text>
             </Pressable>
           ) : (
             <Pressable
               accessibilityRole="button"
               onPress={manualSync}
-              style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.smallButton,
+                pressed && styles.pressed,
+              ]}
               testID="sync-button"
             >
               <Text style={styles.smallButtonText}>Sync now</Text>
@@ -285,20 +312,25 @@ export function CatalogScreen({ db, config, onSignedOut }: Props) {
         contentContainerStyle={styles.listContent}
         data={visibleEntries}
         keyboardShouldPersistTaps="handled"
-        keyExtractor={(entry) => entry.product.id}
+        keyExtractor={entry => entry.product.id}
         ListEmptyComponent={
           <View style={styles.empty}>
             {syncState === 'syncing' && entries.length === 0 ? (
               <>
                 <ActivityIndicator />
-                <Text style={styles.emptyText}>Downloading the catalog for offline use…</Text>
+                <Text style={styles.emptyText}>
+                  Downloading the catalog for offline use…
+                </Text>
               </>
             ) : entries.length === 0 ? (
               <Text style={styles.emptyText}>
-                No catalog is cached yet. Connect to the server and tap Sync now.
+                No catalog is cached yet. Connect to the server and tap Sync
+                now.
               </Text>
             ) : (
-              <Text style={styles.emptyText}>Nothing matches “{query.trim()}”.</Text>
+              <Text style={styles.emptyText}>
+                Nothing matches “{query.trim()}”.
+              </Text>
             )}
           </View>
         }
@@ -325,7 +357,7 @@ function ProductCard({ entry }: { entry: CatalogEntry }) {
       {entry.variants.length === 0 ? (
         <Text style={styles.noVariants}>No variants</Text>
       ) : (
-        entry.variants.map((variant) => (
+        entry.variants.map(variant => (
           <View key={variant.id} style={styles.variantRow}>
             <View style={styles.variantText}>
               <Text style={styles.variantName}>
@@ -337,7 +369,9 @@ function ProductCard({ entry }: { entry: CatalogEntry }) {
                 {variant.barcode ? ` · ${variant.barcode}` : ''}
               </Text>
             </View>
-            <Text style={styles.price}>{formatPrice(variant.sellingPrice)}</Text>
+            <Text style={styles.price}>
+              {formatPrice(variant.sellingPrice)}
+            </Text>
           </View>
         ))
       )}
@@ -348,7 +382,7 @@ function ProductCard({ entry }: { entry: CatalogEntry }) {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: '#f7f7f5',
+    backgroundColor: '#f4f7f9',
   },
   header: {
     paddingHorizontal: 20,
@@ -356,8 +390,8 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     gap: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e4e4e7',
-    backgroundColor: '#f7f7f5',
+    borderBottomColor: '#e6edf1',
+    backgroundColor: '#f4f7f9',
   },
   titleRow: {
     flexDirection: 'row',
@@ -373,17 +407,17 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    color: '#71717a',
+    color: '#6b8191',
   },
   title: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#18181b',
+    color: '#0b2a3c',
     letterSpacing: -0.5,
   },
   store: {
     fontSize: 12,
-    color: '#71717a',
+    color: '#6b8191',
     fontFamily: 'monospace',
   },
   linkButton: {
@@ -391,7 +425,7 @@ const styles = StyleSheet.create({
   },
   linkText: {
     fontSize: 13,
-    color: '#52525b',
+    color: '#4a6273',
     textDecorationLine: 'underline',
   },
   statusRow: {
@@ -406,7 +440,7 @@ const styles = StyleSheet.create({
   },
   status: {
     fontSize: 13,
-    color: '#3f3f46',
+    color: '#2d4a5c',
   },
   statusWarn: {
     color: '#a16207',
@@ -416,11 +450,11 @@ const styles = StyleSheet.create({
   },
   errorDetail: {
     fontSize: 12,
-    color: '#71717a',
+    color: '#6b8191',
   },
   smallButton: {
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -429,24 +463,24 @@ const styles = StyleSheet.create({
   smallButtonText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#27272a',
+    color: '#123548',
   },
   pressed: {
     opacity: 0.6,
   },
   search: {
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
-    color: '#18181b',
+    color: '#0b2a3c',
     backgroundColor: '#ffffff',
   },
   resultCount: {
     fontSize: 12,
-    color: '#71717a',
+    color: '#6b8191',
   },
   listContent: {
     padding: 16,
@@ -457,7 +491,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     padding: 16,
     gap: 8,
   },
@@ -474,14 +508,14 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     fontWeight: '600',
-    color: '#18181b',
+    color: '#0b2a3c',
   },
   badge: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#71717a',
+    color: '#6b8191',
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -489,11 +523,11 @@ const styles = StyleSheet.create({
   description: {
     fontSize: 13,
     lineHeight: 19,
-    color: '#52525b',
+    color: '#4a6273',
   },
   noVariants: {
     fontSize: 13,
-    color: '#a1a1aa',
+    color: '#9fb0bc',
   },
   variantRow: {
     flexDirection: 'row',
@@ -502,7 +536,7 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#e4e4e7',
+    borderTopColor: '#e6edf1',
   },
   variantText: {
     flex: 1,
@@ -511,17 +545,17 @@ const styles = StyleSheet.create({
   variantName: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#27272a',
+    color: '#123548',
   },
   variantMeta: {
     fontSize: 12,
-    color: '#71717a',
+    color: '#6b8191',
     fontFamily: 'monospace',
   },
   price: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#18181b',
+    color: '#0b2a3c',
   },
   empty: {
     flex: 1,
@@ -535,6 +569,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 14,
     lineHeight: 20,
-    color: '#71717a',
+    color: '#6b8191',
   },
 });

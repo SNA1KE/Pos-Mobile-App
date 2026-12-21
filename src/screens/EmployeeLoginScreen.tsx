@@ -22,7 +22,9 @@ interface Props {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'The employee could not sign in.';
+  return error instanceof Error
+    ? error.message
+    : 'The employee could not sign in.';
 }
 
 /**
@@ -49,7 +51,7 @@ export function EmployeeLoginScreen({
 
   const employees = useMemo(() => config?.employees ?? [], [config]);
   const selected = useMemo(
-    () => employees.find((employee) => employee.id === employeeId) ?? null,
+    () => employees.find(employee => employee.id === employeeId) ?? null,
     [employeeId, employees],
   );
 
@@ -88,7 +90,10 @@ export function EmployeeLoginScreen({
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.header}>
           <Text style={styles.eyebrow}>Employee sign-in</Text>
           <Text style={styles.title}>
@@ -101,8 +106,9 @@ export function EmployeeLoginScreen({
 
         <View style={styles.notice}>
           <Text style={styles.noticeText}>
-            Without internet, employees who signed in on this till in the last 7 days can still
-            sign in with their PIN and open a drawer. Closing a drawer needs internet.
+            Without internet, employees who signed in on this till in the last 7
+            days can still sign in with their PIN and open a drawer. Closing a
+            drawer needs internet.
           </Text>
         </View>
 
@@ -110,7 +116,8 @@ export function EmployeeLoginScreen({
           <View style={styles.card}>
             <Text style={styles.sectionLabel}>Active employees</Text>
             <Text style={styles.emptyText}>
-              {configError ?? 'No active employees are available for this store.'}
+              {configError ??
+                'No active employees are available for this store.'}
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -128,7 +135,7 @@ export function EmployeeLoginScreen({
         ) : (
           <View style={styles.card}>
             <Text style={styles.sectionLabel}>Employee</Text>
-            {employees.map((employee) => {
+            {employees.map(employee => {
               const chosen = employee.id === employeeId;
               return (
                 <Pressable
@@ -139,7 +146,10 @@ export function EmployeeLoginScreen({
                     setEmployeeId(employee.id);
                     setError(null);
                   }}
-                  style={[styles.employeeRow, chosen && styles.employeeSelected]}
+                  style={[
+                    styles.employeeRow,
+                    chosen && styles.employeeSelected,
+                  ]}
                   testID={`employee-${employee.id}`}
                 >
                   <View style={styles.employeeText}>
@@ -150,7 +160,9 @@ export function EmployeeLoginScreen({
                       {employee.role} · {employee.email}
                     </Text>
                   </View>
-                  <Text style={styles.employeeCheck}>{chosen ? 'Selected' : 'Choose'}</Text>
+                  <Text style={styles.employeeCheck}>
+                    {chosen ? 'Selected' : 'Choose'}
+                  </Text>
                 </Pressable>
               );
             })}
@@ -160,7 +172,7 @@ export function EmployeeLoginScreen({
               autoComplete="off"
               keyboardType="number-pad"
               maxLength={12}
-              onChangeText={(value) => {
+              onChangeText={value => {
                 setPin(value.replace(/\D/g, ''));
                 setError(null);
               }}
@@ -180,7 +192,10 @@ export function EmployeeLoginScreen({
           accessibilityRole="button"
           disabled={busy || employees.length === 0}
           onPress={submit}
-          style={[styles.primaryButton, (busy || employees.length === 0) && styles.disabled]}
+          style={[
+            styles.primaryButton,
+            (busy || employees.length === 0) && styles.disabled,
+          ]}
           testID="employee-login"
         >
           {busy ? (
@@ -190,7 +205,11 @@ export function EmployeeLoginScreen({
           )}
         </Pressable>
 
-        <Pressable accessibilityRole="button" onPress={onDisconnect} style={styles.linkButton}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onDisconnect}
+          style={styles.linkButton}
+        >
           <Text style={styles.linkText}>Disconnect this terminal</Text>
         </Pressable>
       </ScrollView>
@@ -199,7 +218,7 @@ export function EmployeeLoginScreen({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f7f7f5' },
+  safe: { flex: 1, backgroundColor: '#f4f7f9' },
   content: { padding: 20, gap: 14, flexGrow: 1, justifyContent: 'center' },
   header: { gap: 2 },
   eyebrow: {
@@ -207,10 +226,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    color: '#71717a',
+    color: '#6b8191',
   },
-  title: { fontSize: 26, fontWeight: '700', color: '#18181b', letterSpacing: -0.5 },
-  meta: { fontSize: 12, color: '#71717a' },
+  title: {
+    fontSize: 26,
+    fontWeight: '700',
+    color: '#0b2a3c',
+    letterSpacing: -0.5,
+  },
+  meta: { fontSize: 12, color: '#6b8191' },
   notice: {
     borderWidth: 1,
     borderColor: '#fde68a',
@@ -222,7 +246,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     borderRadius: 12,
     padding: 14,
     gap: 8,
@@ -232,37 +256,42 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 1,
-    color: '#71717a',
+    color: '#6b8191',
   },
-  emptyText: { fontSize: 13, lineHeight: 19, color: '#71717a' },
+  emptyText: { fontSize: 13, lineHeight: 19, color: '#6b8191' },
   employeeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     borderRadius: 9,
     padding: 10,
     gap: 8,
   },
-  employeeSelected: { borderColor: '#18181b', backgroundColor: '#fafafa' },
+  employeeSelected: { borderColor: '#0b2a3c', backgroundColor: '#f8fafb' },
   employeeText: { flex: 1 },
-  employeeName: { fontSize: 14, fontWeight: '600', color: '#27272a' },
-  employeeCheck: { fontSize: 12, color: '#52525b' },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46', marginTop: 6 },
+  employeeName: { fontSize: 14, fontWeight: '600', color: '#123548' },
+  employeeCheck: { fontSize: 12, color: '#4a6273' },
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2d4a5c',
+    marginTop: 6,
+  },
   input: {
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 9,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontSize: 20,
     letterSpacing: 6,
-    color: '#18181b',
+    color: '#0b2a3c',
     backgroundColor: '#ffffff',
   },
   primaryButton: {
-    backgroundColor: '#18181b',
+    backgroundColor: '#0b2a3c',
     borderRadius: 10,
     paddingVertical: 15,
     alignItems: 'center',
@@ -270,14 +299,14 @@ const styles = StyleSheet.create({
   primaryText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
   secondaryButton: {
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 9,
     paddingVertical: 10,
     alignItems: 'center',
   },
-  secondaryText: { fontSize: 13, fontWeight: '600', color: '#27272a' },
+  secondaryText: { fontSize: 13, fontWeight: '600', color: '#123548' },
   linkButton: { alignItems: 'center', paddingVertical: 8 },
-  linkText: { fontSize: 13, color: '#52525b', textDecorationLine: 'underline' },
+  linkText: { fontSize: 13, color: '#4a6273', textDecorationLine: 'underline' },
   error: { fontSize: 13, color: '#b91c1c' },
   disabled: { opacity: 0.4 },
 });

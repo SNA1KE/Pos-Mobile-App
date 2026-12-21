@@ -1,6 +1,12 @@
 import type { Database } from '@nozbe/watermelondb';
 import { Q } from '@nozbe/watermelondb';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -10,6 +16,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,7 +32,12 @@ import {
   openShift,
   OpsUnauthorizedError,
 } from '../ops/api';
-import { openShiftOffline, savePass, signInOffline, uploadPendingShifts } from '../ops/offline';
+import {
+  openShiftOffline,
+  savePass,
+  signInOffline,
+  uploadPendingShifts,
+} from '../ops/offline';
 import { clearOpsState, loadOpsState, saveOpsState } from '../ops/storage';
 import {
   EMPTY_OPS_STATE,
@@ -34,7 +46,11 @@ import {
   type OpsShift,
   type OpsState,
 } from '../ops/types';
-import { formatCurrency, formatTaxRatePercent, formatTimestamp } from '../sales/format';
+import {
+  formatCurrency,
+  formatTaxRatePercent,
+  formatTimestamp,
+} from '../sales/format';
 import { loadCheckoutConfig, syncCheckoutConfig } from '../sales/config';
 import {
   addQuantityWhole,
@@ -47,9 +63,17 @@ import {
   type DraftLine,
   type LocalSaleDetail,
 } from '../sales/local';
-import { configIsReady, type CheckoutConfig, type Employee } from '../sales/types';
+import {
+  configIsReady,
+  type CheckoutConfig,
+  type Employee,
+} from '../sales/types';
 import { syncPendingSales, uploadLocalSale } from '../sales/upload';
-import { SyncNetworkError, SyncUnauthorizedError } from '../sync/api';
+import {
+  fetchDeviceStatus,
+  SyncNetworkError,
+  SyncUnauthorizedError,
+} from '../sync/api';
 import { syncEvents, syncInventorySnapshot } from '../sync/engine';
 import {
   formatPrice,
@@ -98,6 +122,7 @@ function statusPillStyle(status: LocalSale['status']) {
  * a network failure cannot block checkout and a lost upload response cannot lose a sale.
  */
 export function TerminalScreen({ db, config, onSignedOut }: Props) {
+  const { width } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>('sell');
   const [entries, setEntries] = useState<CatalogEntry[]>([]);
   const [stock, setStock] = useState<Map<string, string>>(new Map());
@@ -106,13 +131,17 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
 
-  const [checkoutConfig, setCheckoutConfig] = useState<CheckoutConfig | null>(null);
+  const [checkoutConfig, setCheckoutConfig] = useState<CheckoutConfig | null>(
+    null,
+  );
 
   // Barcode scanner integration
-  const { onChangeText: handleBarcode } = useScannerMobile({
-    autoSearch: true,
-    autoAddToCart: true,
-  }, async (barcode) => {
+  const { onChangeText: handleBarcode } = useScannerMobile(
+    {
+      autoSearch: true,
+      autoAddToCart: true,
+    },
+    async barcode => {
       // Search the catalog for this barcode
       const foundEntries = searchCatalog(entries, barcode);
       if (foundEntries.length > 0) {
@@ -123,16 +152,24 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
           // Add the variant to cart
           addToCart(entry, variant);
         } else {
-          Alert.alert('Product found', 'No variants available for this product.');
+          Alert.alert(
+            'Product found',
+            'No variants available for this product.',
+          );
         }
       } else {
-        Alert.alert('Barcode not found', 'No product matches barcode: ' + barcode);
+        Alert.alert(
+          'Barcode not found',
+          'No product matches barcode: ' + barcode,
+        );
       }
-    }
+    },
   );
   const [configError, setConfigError] = useState<string | null>(null);
   const [configSyncing, setConfigSyncing] = useState(false);
   const [saleSyncError, setSaleSyncError] = useState<string | null>(null);
+  // The platform paused this business: sales stay on the till and upload on resume.
+  const [accountPaused, setAccountPaused] = useState(false);
 
   const [cart, setCart] = useState<DraftLine[]>([]);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -168,9 +205,9 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     opsState.shift && opsState.shift.status === 'open' ? opsState.shift : null;
   const fixedEmployee =
     checkoutConfig && employeeSession
-      ? (checkoutConfig.employees.find(
-          (employee) => employee.id === employeeSession.employeeUserId,
-        ) ?? null)
+      ? checkoutConfig.employees.find(
+          employee => employee.id === employeeSession.employeeUserId,
+        ) ?? null
       : null;
   const ready =
     configIsReady(checkoutConfig) &&
@@ -206,13 +243,15 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
         listRemoteSales(db),
       ]);
       // Deduplicate: skip remote sales whose clientSaleId matches a local sale.
-      const localClientIds = new Set(recent.map((s) => s.clientSaleId));
+      const localClientIds = new Set(recent.map(s => s.clientSaleId));
       const filteredRemote = remote.filter(
-        (r) => !r.clientSaleId || !localClientIds.has(r.clientSaleId),
+        r => !r.clientSaleId || !localClientIds.has(r.clientSaleId),
       );
       const merged = [...recent, ...filteredRemote].sort((a, b) => {
-        const aTime = 'clientCreatedAt' in a ? a.clientCreatedAt : a.serverCreatedAt;
-        const bTime = 'clientCreatedAt' in b ? b.clientCreatedAt : b.serverCreatedAt;
+        const aTime =
+          'clientCreatedAt' in a ? a.clientCreatedAt : a.serverCreatedAt;
+        const bTime =
+          'clientCreatedAt' in b ? b.clientCreatedAt : b.serverCreatedAt;
         return bTime - aTime;
       });
       if (mounted.current) {
@@ -239,7 +278,10 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
 
   const refreshShiftFor = useCallback(
     async (session: OpsEmployeeSession) => {
-      if (opsRef.current.employeeSession?.token !== session.token || session.offline) {
+      if (
+        opsRef.current.employeeSession?.token !== session.token ||
+        session.offline
+      ) {
         return;
       }
       setShiftLoading(true);
@@ -284,7 +326,8 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       .fetch();
     const own = opsRef.current.shift;
     const session = opsRef.current.employeeSession;
-    const closedHere = own && shifts.find((s) => s.shiftId === own.id && s.status === 'closed');
+    const closedHere =
+      own && shifts.find(s => s.shiftId === own.id && s.status === 'closed');
     if (closedHere && session) {
       if (session.offline) {
         await commitOps({ employeeSession: session, shift: null });
@@ -292,11 +335,15 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       await refreshShiftFor(session);
       // Shown on the open-shift screen the till falls back to (the refresh clears old messages first).
       if (closedHere.closedBy === 'manager' && mounted.current) {
-        setShiftError('A manager closed this drawer from the web dashboard. Count the cash and open a new shift.');
+        setShiftError(
+          'A manager closed this drawer from the web dashboard. Count the cash and open a new shift.',
+        );
       }
     }
     if (mounted.current) {
-      setStoreDrawers(shifts.filter((s) => s.status === 'open' && s.shiftId !== own?.id));
+      setStoreDrawers(
+        shifts.filter(s => s.status === 'open' && s.shiftId !== own?.id),
+      );
     }
   }, [commitOps, config.storeId, db, refreshShiftFor]);
 
@@ -319,11 +366,17 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       const watermarkKey = `${SETTING_KEYS.inventorySnapshotWatermark}${config.storeId}`;
       const existingWatermark = await readSetting(db, watermarkKey);
       if (!existingWatermark) {
-        await syncInventorySnapshot({ db, baseUrl: config.baseUrl, token: config.token, storeId: config.storeId });
+        await syncInventorySnapshot({
+          db,
+          baseUrl: config.baseUrl,
+          token: config.token,
+          storeId: config.storeId,
+        });
       }
       retryAttempt.current = 0;
       if (mounted.current) {
         setSyncState('idle');
+        setAccountPaused(false);
         setLastSyncedAt(Date.now());
       }
       await refreshCatalog();
@@ -333,12 +386,27 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       if (!mounted.current) {
         return;
       }
-      if (caught instanceof SyncUnauthorizedError) {
+      const paused =
+        caught instanceof SyncUnauthorizedError &&
+        (await fetchDeviceStatus({
+          baseUrl: config.baseUrl,
+          token: config.token,
+        })) === 'paused';
+      if (!mounted.current) {
+        return;
+      }
+      setAccountPaused(paused);
+      if (caught instanceof SyncUnauthorizedError && !paused) {
         setSyncState('unauthorized');
         setSyncError(caught.message);
       } else {
+        // A paused account retries like a network error and resumes on its own.
         setSyncState('error');
-        setSyncError(messageFor(caught));
+        setSyncError(
+          paused
+            ? 'This business account is paused. Sales are kept on this till and upload when it is active again.'
+            : messageFor(caught),
+        );
         const delay = Math.min(
           60000,
           5000 * Math.pow(2, Math.min(retryAttempt.current, 4)),
@@ -353,7 +421,15 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     } finally {
       catalogSyncing.current = false;
     }
-  }, [config.baseUrl, config.token, config.storeId, db, refreshCatalog, refreshDrawers, refreshSales]);
+  }, [
+    config.baseUrl,
+    config.token,
+    config.storeId,
+    db,
+    refreshCatalog,
+    refreshDrawers,
+    refreshSales,
+  ]);
 
   const runConfigSync = useCallback(async () => {
     if (configSyncingRef.current || !mounted.current || !appActive.current) {
@@ -390,10 +466,16 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     }
     uploading.current = true;
     try {
-      const drawers = await uploadPendingShifts({ db, baseUrl: config.baseUrl, token: config.token });
+      const drawers = await uploadPendingShifts({
+        db,
+        baseUrl: config.baseUrl,
+        token: config.token,
+      });
       if (drawers.waiting > 0) {
         if (mounted.current) {
-          setSaleSyncError(drawers.error ?? 'A drawer opened offline is waiting to upload.');
+          setSaleSyncError(
+            drawers.error ?? 'A drawer opened offline is waiting to upload.',
+          );
         }
         return;
       }
@@ -405,7 +487,7 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       if (mounted.current) {
         setSaleSyncError(
           result.failed > 0
-            ? (result.firstError ?? 'Some sales are waiting to upload.')
+            ? result.firstError ?? 'Some sales are waiting to upload.'
             : drawers.error,
         );
       }
@@ -430,7 +512,10 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     }
   }, [db]);
 
-  async function signInEmployee(employee: Employee, pin: string): Promise<void> {
+  async function signInEmployee(
+    employee: Employee,
+    pin: string,
+  ): Promise<void> {
     let session: OpsEmployeeSession;
     try {
       const result = await loginEmployeeWithPass({
@@ -458,7 +543,10 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     if (session.offline) {
       // Keep the drawer this till already has open (whoever owns it).
       const kept = opsRef.current.shift;
-      await commitOps({ employeeSession: session, shift: kept?.status === 'open' ? kept : null });
+      await commitOps({
+        employeeSession: session,
+        shift: kept?.status === 'open' ? kept : null,
+      });
       return;
     }
     await commitOps({ employeeSession: session, shift: null });
@@ -479,7 +567,10 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       setReceiptId(null);
       setShiftCloseOpen(false);
       setShiftError(null);
-      await commitOps({ employeeSession: null, shift: shift?.status === 'open' ? shift : null });
+      await commitOps({
+        employeeSession: null,
+        shift: shift?.status === 'open' ? shift : null,
+      });
       return;
     }
     if (
@@ -546,7 +637,10 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     await commitOps({ employeeSession: session, shift: opened });
   }
 
-  async function closeDrawer(countedCash: string, note: string | null): Promise<void> {
+  async function closeDrawer(
+    countedCash: string,
+    note: string | null,
+  ): Promise<void> {
     const session = opsRef.current.employeeSession;
     const shift = opsRef.current.shift;
     if (!session || !shift) {
@@ -594,9 +688,11 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       .subscribe(() => {
         refreshCatalog();
       });
-    const saleSubscription = db.withChangesForTables(['local_sales']).subscribe(() => {
-      refreshSales();
-    });
+    const saleSubscription = db
+      .withChangesForTables(['local_sales'])
+      .subscribe(() => {
+        refreshSales();
+      });
 
     return () => {
       mounted.current = false;
@@ -651,7 +747,10 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     const delay = Math.max(0, session.expiresAt - Date.now());
     const timer = setTimeout(() => {
       const kept = opsRef.current.shift;
-      const next = { employeeSession: null, shift: kept?.status === 'open' ? kept : null };
+      const next = {
+        employeeSession: null,
+        shift: kept?.status === 'open' ? kept : null,
+      };
       opsRef.current = next;
       setOpsState(next);
       setOpsError('The employee session expired. Sign in again.');
@@ -669,7 +768,7 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
   }, [runCatalogSync, runConfigSync, runUploads]);
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (next) => {
+    const subscription = AppState.addEventListener('change', next => {
       const wasActive = appActive.current;
       appActive.current = next === 'active';
       if (!appActive.current) {
@@ -711,18 +810,26 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
   }, [runCatalogSync, runUploads]);
 
   const employeeName = (userId: string) => {
-    const employee = checkoutConfig?.employees.find((candidate) => candidate.id === userId);
+    const employee = checkoutConfig?.employees.find(
+      candidate => candidate.id === userId,
+    );
     return employee?.displayName ?? employee?.email ?? 'Former employee';
   };
 
-  const visibleEntries = useMemo(() => searchCatalog(entries, query), [entries, query]);
+  const visibleEntries = useMemo(
+    () => searchCatalog(entries, query),
+    [entries, query],
+  );
 
   const cartPreview = useMemo(() => {
     if (!checkoutConfig || cart.length === 0) {
       return { preview: null, error: null as string | null };
     }
     try {
-      return { preview: previewSale(checkoutConfig, cart), error: null as string | null };
+      return {
+        preview: previewSale(checkoutConfig, cart),
+        error: null as string | null,
+      };
     } catch (caught) {
       return { preview: null, error: messageFor(caught) };
     }
@@ -765,7 +872,10 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     );
   }
 
-  if (activeShift && activeShift.employeeUserId !== employeeSession.employeeUserId) {
+  if (
+    activeShift &&
+    activeShift.employeeUserId !== employeeSession.employeeUserId
+  ) {
     return (
       <ShiftBlockedScreen
         onRefreshShift={refreshShift}
@@ -790,7 +900,10 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     );
   }
 
-  function addToCart(entry: CatalogEntry, variant: CatalogEntry['variants'][number]) {
+  function addToCart(
+    entry: CatalogEntry,
+    variant: CatalogEntry['variants'][number],
+  ) {
     if (!ready) {
       Alert.alert(
         'Checkout unavailable',
@@ -802,11 +915,13 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       Alert.alert('Archived item', 'This product or variant cannot be sold.');
       return;
     }
-    setCart((current) => {
-      const existing = current.find((line) => line.variantId === variant.externalRef);
+    setCart(current => {
+      const existing = current.find(
+        line => line.variantId === variant.externalRef,
+      );
       if (existing) {
         try {
-          return current.map((line) =>
+          return current.map(line =>
             line.variantId === variant.externalRef
               ? { ...line, quantity: addQuantityWhole(line.quantity, 1) }
               : line,
@@ -850,7 +965,9 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     tenders: Parameters<typeof createLocalSale>[1]['tenders'],
   ) {
     if (!checkoutConfig || !fixedEmployee || !employeeSession || !activeShift) {
-      throw new Error('The employee session or open shift is no longer available.');
+      throw new Error(
+        'The employee session or open shift is no longer available.',
+      );
     }
     if (activeShift.employeeUserId !== employeeSession.employeeUserId) {
       throw new Error('This shift belongs to another employee.');
@@ -869,14 +986,16 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     setReceiptId(detail.sale.clientSaleId);
     await refreshSales();
     syncPendingSales({ db, baseUrl: config.baseUrl, token: config.token })
-      .then((result) => {
+      .then(result => {
         setSaleSyncError(null);
         if (result.failed > 0) {
-          setSaleSyncError(result.firstError ?? 'Some sales are waiting to upload.');
+          setSaleSyncError(
+            result.firstError ?? 'Some sales are waiting to upload.',
+          );
         }
         refreshShiftFor(employeeSession);
       })
-      .catch((caught) => {
+      .catch(caught => {
         setSaleSyncError(messageFor(caught));
       })
       .finally(() => {
@@ -931,6 +1050,9 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     if (syncState === 'unauthorized') {
       return 'Device credential rejected';
     }
+    if (accountPaused) {
+      return 'Business account paused';
+    }
     if (syncState === 'error') {
       return 'Offline — using cached catalog and checkout settings';
     }
@@ -945,7 +1067,9 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       return 'Refreshing checkout settings…';
     }
     if (!checkoutConfig) {
-      return configError ? 'Checkout settings unavailable' : 'Loading checkout settings…';
+      return configError
+        ? 'Checkout settings unavailable'
+        : 'Loading checkout settings…';
     }
     if (!checkoutConfig.settings) {
       return 'Checkout is not configured for this store';
@@ -954,16 +1078,25 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       return 'No active employees are available';
     }
     if (configError) {
-      return `Using checkout settings cached ${formatTimestamp(checkoutConfig.fetchedAt)}`;
+      return `Using checkout settings cached ${formatTimestamp(
+        checkoutConfig.fetchedAt,
+      )}`;
     }
-    return `Checkout ${checkoutConfig.settings.currencyCode} · tax ${formatTaxRatePercent(checkoutConfig.settings.taxRate)} · ${checkoutConfig.employees.length} employee${
-      checkoutConfig.employees.length === 1 ? '' : 's'
-    }`;
+    return `Checkout ${
+      checkoutConfig.settings.currencyCode
+    } · tax ${formatTaxRatePercent(checkoutConfig.settings.taxRate)} · ${
+      checkoutConfig.employees.length
+    } employee${checkoutConfig.employees.length === 1 ? '' : 's'}`;
   })();
 
+  const columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
   const totalLabel =
     cartPreview.preview && settings
-      ? formatCurrency(cartPreview.preview.totals.total, settings.currencyScale, settings.currencyCode)
+      ? formatCurrency(
+          cartPreview.preview.totals.total,
+          settings.currencyScale,
+          settings.currencyCode,
+        )
       : '—';
 
   return (
@@ -971,13 +1104,30 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <View style={styles.titleBlock}>
-            <Text style={styles.eyebrow}>Offline terminal</Text>
             <Text style={styles.title} numberOfLines={1}>
-              {checkoutConfig?.storeName ?? `Store ${config.storeId.slice(0, 8)}`}
+              {checkoutConfig?.storeName ??
+                `Store ${config.storeId.slice(0, 8)}`}
             </Text>
-            <Text style={styles.store}>{checkoutConfig?.storeId ?? config.storeId}</Text>
+            <View style={styles.onlineRow}>
+              <View
+                style={[
+                  styles.dot,
+                  syncState === 'error' && styles.dotWarn,
+                  syncState === 'unauthorized' && styles.dotError,
+                  employeeSession.offline && styles.dotWarn,
+                ]}
+              />
+              <Text style={styles.onlineText}>
+                {fixedEmployee?.displayName ?? employeeSession.email} · drawer
+                open
+              </Text>
+            </View>
           </View>
-          <Pressable accessibilityRole="button" onPress={confirmSignOut} style={styles.linkButton}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={confirmSignOut}
+            style={styles.linkButton}
+          >
             <Text style={styles.linkText}>Disconnect</Text>
           </Pressable>
         </View>
@@ -989,7 +1139,11 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
             onPress={() => setTab('sell')}
             style={[styles.tab, tab === 'sell' && styles.tabSelected]}
           >
-            <Text style={[styles.tabText, tab === 'sell' && styles.tabTextSelected]}>Sell</Text>
+            <Text
+              style={[styles.tabText, tab === 'sell' && styles.tabTextSelected]}
+            >
+              Sell
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="tab"
@@ -997,7 +1151,12 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
             onPress={() => setTab('receipts')}
             style={[styles.tab, tab === 'receipts' && styles.tabSelected]}
           >
-            <Text style={[styles.tabText, tab === 'receipts' && styles.tabTextSelected]}>
+            <Text
+              style={[
+                styles.tabText,
+                tab === 'receipts' && styles.tabTextSelected,
+              ]}
+            >
               Receipts{sales.length > 0 ? ` (${sales.length})` : ''}
             </Text>
           </Pressable>
@@ -1027,10 +1186,11 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
             </Text>
             {pendingCount > 0 ? (
               <Text style={styles.statusWarn}>
-                {pendingCount} sale{pendingCount === 1 ? '' : 's'} waiting to upload
+                {pendingCount} sale{pendingCount === 1 ? '' : 's'} waiting to
+                upload
               </Text>
             ) : null}
-            {saleSyncError ? (
+            {saleSyncError && !accountPaused ? (
               <Text numberOfLines={2} style={styles.errorDetail}>
                 {saleSyncError}
               </Text>
@@ -1044,14 +1204,21 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
           {syncState === 'syncing' ? (
             <ActivityIndicator color="#18181b" />
           ) : syncState === 'unauthorized' ? (
-            <Pressable accessibilityRole="button" onPress={confirmSignOut} style={styles.smallButton}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={confirmSignOut}
+              style={styles.smallButton}
+            >
               <Text style={styles.smallButtonText}>Re-enroll</Text>
             </Pressable>
           ) : (
             <Pressable
               accessibilityRole="button"
               onPress={manualSync}
-              style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.smallButton,
+                pressed && styles.pressed,
+              ]}
               testID="sync-button"
             >
               <Text style={styles.smallButtonText}>Sync now</Text>
@@ -1062,11 +1229,17 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
         <View style={styles.shiftCard}>
           <View style={styles.shiftTextBlock}>
             <Text style={styles.shiftTitle} testID="shift-employee">
-              {fixedEmployee?.displayName ?? employeeSession.email} · shift open
+              Drawer · expected{' '}
+              {formatCurrency(
+                activeShift.expectedCash,
+                activeShift.currencyScale,
+                activeShift.currencyCode,
+              )}
             </Text>
             {employeeSession.offline ? (
               <Text style={styles.shiftMeta} testID="offline-sign-in">
-                Signed in without internet. Closing the drawer needs an online sign-in.
+                Signed in without internet. Closing the drawer needs an online
+                sign-in.
               </Text>
             ) : null}
             <Text style={styles.shiftMeta}>
@@ -1078,30 +1251,34 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
               )}
             </Text>
             <Text style={styles.shiftMeta} testID="shift-expected">
-              Cash tenders{' '}
+              Cash taken{' '}
               {formatCurrency(
                 activeShift.cashTendersTotal,
                 activeShift.currencyScale,
                 activeShift.currencyCode,
               )}{' '}
-              · expected{' '}
-              {formatCurrency(
-                activeShift.expectedCash,
-                activeShift.currencyScale,
-                activeShift.currencyCode,
-              )}{' '}
-              · {activeShift.saleCount} sale{activeShift.saleCount === 1 ? '' : 's'}
+              · {activeShift.saleCount} sale
+              {activeShift.saleCount === 1 ? '' : 's'}
             </Text>
             {storeDrawers.length > 0 ? (
               <Text style={styles.shiftMeta} testID="other-drawers">
                 Also open:{' '}
                 {storeDrawers
-                  .map((d) => `${employeeName(d.employeeUserId)} since ${formatTimestamp(d.openedAt)}`)
+                  .map(
+                    d =>
+                      `${employeeName(
+                        d.employeeUserId,
+                      )} since ${formatTimestamp(d.openedAt)}`,
+                  )
                   .join(', ')}
               </Text>
             ) : null}
-            {shiftLoading ? <Text style={styles.shiftMeta}>Refreshing drawer totals…</Text> : null}
-            {shiftError ? <Text style={styles.shiftError}>{shiftError}</Text> : null}
+            {shiftLoading ? (
+              <Text style={styles.shiftMeta}>Refreshing drawer totals…</Text>
+            ) : null}
+            {shiftError && !accountPaused ? (
+              <Text style={styles.shiftError}>{shiftError}</Text>
+            ) : null}
           </View>
           <View style={styles.shiftActions}>
             <Pressable
@@ -1136,7 +1313,7 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
             <TextInput
               autoCapitalize="none"
               autoCorrect={false}
-              onChangeText={(text) => {
+              onChangeText={text => {
                 setQuery(text);
                 handleBarcode(text);
               }}
@@ -1156,24 +1333,32 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       {tab === 'sell' ? (
         <>
           <FlatList
+            key={`grid-${columns}`}
+            numColumns={columns}
+            columnWrapperStyle={styles.gridRow}
             contentContainerStyle={styles.listContent}
             data={visibleEntries}
             extraData={[stock, checkoutConfig, ready]}
             keyboardShouldPersistTaps="handled"
-            keyExtractor={(entry) => entry.product.id}
+            keyExtractor={entry => entry.product.id}
             ListEmptyComponent={
               <View style={styles.empty}>
                 {syncState === 'syncing' && entries.length === 0 ? (
                   <>
                     <ActivityIndicator />
-                    <Text style={styles.emptyText}>Downloading the catalog for offline use…</Text>
+                    <Text style={styles.emptyText}>
+                      Downloading the catalog for offline use…
+                    </Text>
                   </>
                 ) : entries.length === 0 ? (
                   <Text style={styles.emptyText}>
-                    No catalog is cached yet. Connect to the server and tap Sync now.
+                    No catalog is cached yet. Connect to the server and tap Sync
+                    now.
                   </Text>
                 ) : (
-                  <Text style={styles.emptyText}>Nothing matches “{query.trim()}”.</Text>
+                  <Text style={styles.emptyText}>
+                    Nothing matches “{query.trim()}”.
+                  </Text>
                 )}
               </View>
             }
@@ -1183,29 +1368,35 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
                 stock={stock}
                 currencyScale={checkoutConfig?.settings?.currencyScale}
                 canSell={ready}
-                onAdd={(variant) => addToCart(item, variant)}
+                onAdd={variant => addToCart(item, variant)}
               />
             )}
           />
           {cart.length > 0 ? (
             <View style={styles.cartBar}>
-              <View style={styles.cartText}>
-                <Text style={styles.cartTitle}>
-                  {cart.length} line{cart.length === 1 ? '' : 's'}
-                </Text>
-                {cartPreview.error ? (
-                  <Text style={styles.cartError}>{cartPreview.error}</Text>
-                ) : (
-                  <Text style={styles.cartTotal}>{totalLabel}</Text>
-                )}
-              </View>
+              {cartPreview.error ? (
+                <Text style={styles.cartError}>{cartPreview.error}</Text>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
                 onPress={openCheckout}
-                style={({ pressed }) => [styles.reviewButton, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.reviewButton,
+                  pressed && styles.pressed,
+                ]}
                 testID="review-sale"
               >
-                <Text style={styles.reviewText}>Review & pay</Text>
+                <Text style={styles.reviewCount}>
+                  {cart.reduce(
+                    (n, line) => n + (Number(line.quantity) || 0),
+                    0,
+                  )}{' '}
+                  item
+                  {cart.length === 1 && Number(cart[0].quantity) === 1
+                    ? ''
+                    : 's'}
+                </Text>
+                <Text style={styles.reviewText}>Charge {totalLabel}</Text>
               </Pressable>
             </View>
           ) : null}
@@ -1214,7 +1405,7 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
         <FlatList
           contentContainerStyle={styles.listContent}
           data={sales}
-          keyExtractor={(sale) =>
+          keyExtractor={sale =>
             sale instanceof LocalSale ? sale.clientSaleId : sale.serverSaleId
           }
           ListEmptyComponent={
@@ -1232,21 +1423,44 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
                   ? setReceiptId(item.clientSaleId)
                   : setRemoteReceipt(item)
               }
-              style={({ pressed }) => [styles.receiptRow, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.receiptRow,
+                pressed && styles.pressed,
+              ]}
             >
               <View style={styles.receiptRowMain}>
                 <Text style={styles.receiptTotal}>
-                  {formatCurrency(item.total, item.currencyScale, item.currencyCode)}
+                  {formatCurrency(
+                    item.total,
+                    item.currencyScale,
+                    item.currencyCode,
+                  )}
                 </Text>
                 <Text style={styles.receiptMeta}>
-                  {formatTimestamp(item instanceof LocalSale ? item.clientCreatedAt : item.serverCreatedAt)} · {employeeName(item.employeeUserId)}
+                  {formatTimestamp(
+                    item instanceof LocalSale
+                      ? item.clientCreatedAt
+                      : item.serverCreatedAt,
+                  )}{' '}
+                  · {employeeName(item.employeeUserId)}
                 </Text>
                 <Text style={styles.receiptMeta} numberOfLines={1}>
-                  {item instanceof RemoteSale ? item.serverSaleId : item.clientSaleId}
+                  {item instanceof RemoteSale
+                    ? item.serverSaleId
+                    : item.clientSaleId}
                 </Text>
               </View>
-              <Text style={[styles.statusPill, statusPillStyle(item instanceof LocalSale ? item.status : 'synced')]}>
-                {item instanceof LocalSale ? localSaleStatusLabel(item.status) : 'Synced'}
+              <Text
+                style={[
+                  styles.statusPill,
+                  statusPillStyle(
+                    item instanceof LocalSale ? item.status : 'synced',
+                  ),
+                ]}
+              >
+                {item instanceof LocalSale
+                  ? localSaleStatusLabel(item.status)
+                  : 'Synced'}
               </Text>
             </Pressable>
           )}
@@ -1282,7 +1496,9 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
 
       <RemoteReceiptModal
         db={db}
-        employeeName={remoteReceipt ? employeeName(remoteReceipt.employeeUserId) : ''}
+        employeeName={
+          remoteReceipt ? employeeName(remoteReceipt.employeeUserId) : ''
+        }
         onClose={() => setRemoteReceipt(null)}
         sale={remoteReceipt}
       />
@@ -1307,50 +1523,53 @@ function ProductCard({
 
   return (
     <View style={[styles.card, archived && styles.cardArchived]}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.productName}>{entry.product.name}</Text>
-        {archived ? <Text style={styles.badge}>Archived</Text> : null}
-      </View>
-
-      {entry.product.description ? (
-        <Text style={styles.description}>{entry.product.description}</Text>
-      ) : null}
-
+      <Text style={styles.productName} numberOfLines={2}>
+        {entry.product.name}
+      </Text>
+      {archived ? <Text style={styles.badge}>Archived</Text> : null}
       {entry.variants.length === 0 ? (
         <Text style={styles.noVariants}>No variants</Text>
       ) : (
-        entry.variants.map((variant) => {
-          const cannotSell = !canSell || archived || variant.archivedAt !== null;
+        entry.variants.map(variant => {
+          const cannotSell =
+            !canSell || archived || variant.archivedAt !== null;
+          const named =
+            entry.variants.length > 1 || variant.archivedAt !== null;
           return (
-            <View key={variant.id} style={styles.variantRow}>
+            <Pressable
+              key={variant.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${entry.product.name} ${variant.name}`}
+              disabled={cannotSell}
+              onPress={() => onAdd(variant)}
+              style={({ pressed }) => [
+                styles.variantRow,
+                pressed && styles.variantPressed,
+                cannotSell && styles.disabled,
+              ]}
+              testID={`add-${variant.sku}`}
+            >
               <View style={styles.variantText}>
-                <Text style={styles.variantName}>
-                  {variant.name}
-                  {variant.archivedAt !== null ? ' · archived' : ''}
+                {named ? (
+                  <Text style={styles.variantName} numberOfLines={1}>
+                    {variant.name}
+                    {variant.archivedAt !== null ? ' · archived' : ''}
+                  </Text>
+                ) : null}
+                <Text style={styles.price}>
+                  {formatPrice(variant.sellingPrice, currencyScale)}
                 </Text>
-                <Text style={styles.variantMeta}>
-                  {variant.sku}
-                  {variant.barcode ? ` · ${variant.barcode}` : ''}
-                </Text>
-                <Text style={styles.variantMeta} testID={`stock-${variant.sku}`}>
+                <Text
+                  style={styles.variantMeta}
+                  testID={`stock-${variant.sku}`}
+                >
                   {stock.get(variant.externalRef) ?? '0'} in stock
                 </Text>
               </View>
-              <Text style={styles.price}>{formatPrice(variant.sellingPrice, currencyScale)}</Text>
-              <Pressable
-                accessibilityRole="button"
-                disabled={cannotSell}
-                onPress={() => onAdd(variant)}
-                style={({ pressed }) => [
-                  styles.addButton,
-                  pressed && styles.pressed,
-                  cannotSell && styles.disabled,
-                ]}
-                testID={`add-${variant.sku}`}
-              >
-                <Text style={styles.addText}>Add</Text>
-              </Pressable>
-            </View>
+              <View style={styles.addButton}>
+                <Text style={styles.addText}>+</Text>
+              </View>
+            </Pressable>
           );
         })
       )}
@@ -1358,155 +1577,165 @@ function ProductCard({
   );
 }
 
+const INK = '#0b2a3c';
+const MUTED = '#6b8191';
+const LINE = '#e6edf1';
+const GO = '#ef5b45';
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f7f7f5' },
+  safe: { flex: 1, backgroundColor: '#f4f7f9' },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 10,
     gap: 10,
+    backgroundColor: '#ffffff',
     borderBottomWidth: 1,
-    borderBottomColor: '#e4e4e7',
-    backgroundColor: '#f7f7f5',
+    borderBottomColor: LINE,
   },
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  titleBlock: { flex: 1, gap: 2 },
-  eyebrow: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
-    color: '#71717a',
+  titleBlock: { flex: 1, gap: 3 },
+  title: { fontSize: 22, fontWeight: '800', color: INK, letterSpacing: -0.4 },
+  onlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#2bb39a' },
+  dotWarn: { backgroundColor: '#d97706' },
+  dotError: { backgroundColor: '#dc2626' },
+  onlineText: { fontSize: 13, color: MUTED, fontWeight: '500' },
+  linkButton: { paddingVertical: 6, paddingHorizontal: 4 },
+  linkText: { fontSize: 13, color: MUTED },
+  tabs: {
+    flexDirection: 'row',
+    backgroundColor: '#f4f7f9',
+    borderRadius: 12,
+    padding: 4,
   },
-  title: { fontSize: 26, fontWeight: '700', color: '#18181b', letterSpacing: -0.5 },
-  store: { fontSize: 11, color: '#71717a', fontFamily: 'monospace' },
-  linkButton: { paddingVertical: 4 },
-  linkText: { fontSize: 13, color: '#52525b', textDecorationLine: 'underline' },
-  tabs: { flexDirection: 'row', gap: 8 },
-  tab: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#d4d4d8',
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 9 },
+  tabSelected: {
     backgroundColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
   },
-  tabSelected: { backgroundColor: '#18181b', borderColor: '#18181b' },
-  tabText: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
-  tabTextSelected: { color: '#ffffff' },
+  tabText: { fontSize: 15, fontWeight: '600', color: MUTED },
+  tabTextSelected: { color: INK },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  statusTextBlock: { flex: 1, gap: 2 },
-  status: { fontSize: 12, color: '#3f3f46' },
-  statusWarn: { fontSize: 12, color: '#a16207' },
+  statusTextBlock: { flex: 1, gap: 1 },
+  status: { fontSize: 12, color: MUTED },
+  statusWarn: { fontSize: 12, color: '#b45309', fontWeight: '600' },
   statusError: { color: '#b91c1c' },
-  errorDetail: { fontSize: 11, color: '#71717a' },
+  errorDetail: { fontSize: 11, color: MUTED },
   shiftCard: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 10,
-    borderWidth: 1,
-    borderColor: '#d4d4d8',
-    borderRadius: 10,
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: '#e3f6f0',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   shiftTextBlock: { flex: 1, gap: 2 },
-  shiftTitle: { fontSize: 13, fontWeight: '700', color: '#18181b' },
-  shiftMeta: { fontSize: 11, lineHeight: 16, color: '#71717a' },
-  shiftError: { fontSize: 11, lineHeight: 16, color: '#b91c1c' },
-  shiftActions: { alignItems: 'flex-end', gap: 5 },
-  shiftButton: {
-    borderWidth: 1,
-    borderColor: '#d4d4d8',
-    borderRadius: 7,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    backgroundColor: '#ffffff',
+  shiftTitle: { fontSize: 15, fontWeight: '700', color: '#0b5a4a' },
+  shiftMeta: { fontSize: 12, lineHeight: 17, color: '#1f7a66' },
+  shiftError: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#b91c1c',
+    fontWeight: '600',
   },
-  shiftButtonText: { fontSize: 11, fontWeight: '600', color: '#27272a' },
-  shiftLinkButton: { paddingVertical: 3 },
-  shiftLinkText: { fontSize: 11, color: '#52525b', textDecorationLine: 'underline' },
-  smallButton: {
-    borderWidth: 1,
-    borderColor: '#d4d4d8',
-    borderRadius: 8,
-    paddingHorizontal: 12,
+  shiftActions: { alignItems: 'flex-end', gap: 6 },
+  shiftButton: {
+    borderRadius: 999,
+    paddingHorizontal: 14,
     paddingVertical: 7,
     backgroundColor: '#ffffff',
   },
-  smallButtonText: { fontSize: 13, fontWeight: '600', color: '#27272a' },
-  pressed: { opacity: 0.6 },
+  shiftButtonText: { fontSize: 13, fontWeight: '600', color: '#0b5a4a' },
+  shiftLinkButton: { paddingVertical: 2 },
+  shiftLinkText: { fontSize: 13, color: '#1f7a66', fontWeight: '600' },
+  smallButton: {
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: '#f4f7f9',
+  },
+  smallButtonText: { fontSize: 13, fontWeight: '600', color: INK },
+  pressed: { opacity: 0.7 },
   disabled: { opacity: 0.35 },
   search: {
-    borderWidth: 1,
-    borderColor: '#d4d4d8',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-    color: '#18181b',
-    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: INK,
+    backgroundColor: '#f4f7f9',
   },
-  resultCount: { fontSize: 12, color: '#71717a' },
-  listContent: { padding: 16, gap: 12, flexGrow: 1 },
+  resultCount: { fontSize: 12, color: MUTED },
+  listContent: { padding: 12, gap: 12, flexGrow: 1 },
+  gridRow: { gap: 12 },
   card: {
+    flex: 1,
     backgroundColor: '#ffffff',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#e4e4e7',
-    padding: 16,
-    gap: 8,
+    borderRadius: 16,
+    padding: 14,
+    gap: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
-  cardArchived: { opacity: 0.65 },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  productName: { flex: 1, fontSize: 17, fontWeight: '600', color: '#18181b' },
+  cardArchived: { opacity: 0.6 },
+  productName: { fontSize: 16, fontWeight: '700', color: INK, minHeight: 40 },
   badge: {
+    alignSelf: 'flex-start',
     fontSize: 11,
     fontWeight: '600',
-    color: '#71717a',
-    borderWidth: 1,
-    borderColor: '#d4d4d8',
+    color: MUTED,
+    backgroundColor: '#f4f7f9',
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  description: { fontSize: 13, lineHeight: 19, color: '#52525b' },
-  noVariants: { fontSize: 13, color: '#a1a1aa' },
+  noVariants: { fontSize: 13, color: '#9fb0bc' },
   variantRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#e4e4e7',
+    alignItems: 'flex-end',
+    gap: 8,
+    borderRadius: 12,
+    padding: 10,
+    backgroundColor: '#f4f7f9',
   },
+  variantPressed: { backgroundColor: '#ffe4de' },
   variantText: { flex: 1, gap: 2 },
-  variantName: { fontSize: 14, fontWeight: '500', color: '#27272a' },
-  variantMeta: { fontSize: 12, color: '#71717a', fontFamily: 'monospace' },
-  price: { fontSize: 15, fontWeight: '600', color: '#18181b' },
+  variantName: { fontSize: 13, fontWeight: '600', color: '#2d4a5c' },
+  variantMeta: { fontSize: 12, color: MUTED },
+  price: { fontSize: 20, fontWeight: '800', color: INK },
   addButton: {
-    backgroundColor: '#18181b',
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: GO,
   },
-  addText: { color: '#ffffff', fontSize: 13, fontWeight: '700' },
+  addText: {
+    color: '#ffffff',
+    fontSize: 22,
+    fontWeight: '700',
+    lineHeight: 24,
+  },
   empty: {
     flex: 1,
     alignItems: 'center',
@@ -1515,50 +1744,52 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 64,
   },
-  emptyText: { textAlign: 'center', fontSize: 14, lineHeight: 20, color: '#71717a' },
+  emptyText: {
+    textAlign: 'center',
+    fontSize: 15,
+    lineHeight: 21,
+    color: MUTED,
+  },
   cartBar: {
+    gap: 6,
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: LINE,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  cartError: { fontSize: 13, color: '#b91c1c' },
+  reviewButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#e4e4e7',
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  cartText: { flex: 1 },
-  cartTitle: { fontSize: 12, color: '#71717a' },
-  cartTotal: { fontSize: 19, fontWeight: '700', color: '#18181b', fontFamily: 'monospace' },
-  cartError: { fontSize: 12, color: '#b91c1c' },
-  reviewButton: {
-    backgroundColor: '#18181b',
-    borderRadius: 10,
+    justifyContent: 'space-between',
+    backgroundColor: GO,
+    borderRadius: 14,
     paddingHorizontal: 20,
-    paddingVertical: 13,
+    paddingVertical: 16,
   },
-  reviewText: { color: '#ffffff', fontSize: 15, fontWeight: '700' },
+  reviewCount: { color: '#ffe4de', fontSize: 15, fontWeight: '600' },
+  reviewText: { color: '#ffffff', fontSize: 18, fontWeight: '800' },
   receiptRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e4e4e7',
-    borderRadius: 12,
-    padding: 14,
+    borderRadius: 14,
+    padding: 16,
   },
-  receiptRowMain: { flex: 1, gap: 2 },
-  receiptTotal: { fontSize: 17, fontWeight: '700', color: '#18181b', fontFamily: 'monospace' },
-  receiptMeta: { fontSize: 12, color: '#71717a' },
+  receiptRowMain: { flex: 1, gap: 3 },
+  receiptTotal: { fontSize: 18, fontWeight: '800', color: INK },
+  receiptMeta: { fontSize: 12, color: MUTED },
   statusPill: {
     overflow: 'hidden',
     borderRadius: 999,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
-  statusSynced: { backgroundColor: '#dcfce7', color: '#166534' },
+  statusSynced: { backgroundColor: '#d1fae5', color: '#0b5a4a' },
   statusPending: { backgroundColor: '#fef3c7', color: '#92400e' },
   statusProblem: { backgroundColor: '#fee2e2', color: '#991b1b' },
 });

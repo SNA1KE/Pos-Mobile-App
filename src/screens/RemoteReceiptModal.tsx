@@ -1,7 +1,14 @@
 import type { Database } from '@nozbe/watermelondb';
 import { Q } from '@nozbe/watermelondb';
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RemoteSale, RemoteSaleLine, RemoteSaleTender } from '../db/models';
@@ -68,13 +75,21 @@ export function RemoteReceiptModal({ db, sale, employeeName, onClose }: Props) {
   );
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} visible={sale !== null}>
+    <Modal
+      animationType="slide"
+      onRequestClose={onClose}
+      visible={sale !== null}
+    >
       <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
         {sale ? (
           <ScrollView contentContainerStyle={styles.content}>
             <View style={styles.row}>
               <Text style={styles.title}>{money(sale.total)}</Text>
-              <Pressable accessibilityRole="button" hitSlop={12} onPress={onClose}>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={onClose}
+              >
                 <Text style={styles.close}>Close</Text>
               </Pressable>
             </View>
@@ -91,7 +106,7 @@ export function RemoteReceiptModal({ db, sale, employeeName, onClose }: Props) {
                   The items of this older sale are only in the web dashboard.
                 </Text>
               ) : null}
-              {lines.map((line) =>
+              {lines.map(line =>
                 row(
                   line.id,
                   `${line.quantity} × ${line.productName}${
@@ -108,7 +123,7 @@ export function RemoteReceiptModal({ db, sale, employeeName, onClose }: Props) {
               {row('tax', 'Tax', money(sale.taxTotal))}
               {row('total', 'Total', money(sale.total), true)}
               <View style={styles.divider} />
-              {tenders.map((tender) =>
+              {tenders.map(tender =>
                 row(
                   tender.id,
                   TENDERS[tender.tenderType] ?? tender.tenderType,
@@ -124,24 +139,24 @@ export function RemoteReceiptModal({ db, sale, employeeName, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f7f7f5' },
+  safe: { flex: 1, backgroundColor: '#f4f7f9' },
   content: { padding: 20, gap: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  title: { fontSize: 24, fontWeight: '700', color: '#18181b' },
-  close: { fontSize: 15, color: '#3f3f46', textDecorationLine: 'underline' },
-  meta: { fontSize: 13, color: '#71717a' },
+  title: { fontSize: 24, fontWeight: '700', color: '#0b2a3c' },
+  close: { fontSize: 15, color: '#2d4a5c', textDecorationLine: 'underline' },
+  meta: { fontSize: 13, color: '#6b8191' },
   error: { fontSize: 14, color: '#b91c1c' },
   card: {
     marginTop: 12,
     padding: 16,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     borderRadius: 12,
     backgroundColor: '#ffffff',
   },
-  divider: { height: 1, backgroundColor: '#e4e4e7' },
-  label: { flex: 1, fontSize: 15, color: '#3f3f46' },
-  value: { fontSize: 15, color: '#18181b' },
-  strong: { fontWeight: '700', color: '#18181b' },
+  divider: { height: 1, backgroundColor: '#e6edf1' },
+  label: { flex: 1, fontSize: 15, color: '#2d4a5c' },
+  value: { fontSize: 15, color: '#0b2a3c' },
+  strong: { fontWeight: '700', color: '#0b2a3c' },
 });

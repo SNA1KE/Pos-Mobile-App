@@ -13,14 +13,23 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { LocalSale } from '../db/models';
-import { formatConfiguredMoney, formatCurrency, formatTaxRatePercent, formatTimestamp } from '../sales/format';
+import {
+  formatConfiguredMoney,
+  formatCurrency,
+  formatTaxRatePercent,
+  formatTimestamp,
+} from '../sales/format';
 import {
   getLocalSale,
   localSaleStatusLabel,
   type LocalSaleDetail,
 } from '../sales/local';
 import { readSetting, setSetting } from '../db/settings';
-import { generateReceiptData, printReceipt, type PrinterWidth } from '../printer/printer';
+import {
+  generateReceiptData,
+  printReceipt,
+  type PrinterWidth,
+} from '../printer/printer';
 
 interface Props {
   db: Database;
@@ -31,7 +40,9 @@ interface Props {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'The receipt could not be loaded.';
+  return error instanceof Error
+    ? error.message
+    : 'The receipt could not be loaded.';
 }
 
 const PRINTER_ADDRESS = 'printer.address';
@@ -62,7 +73,13 @@ function tenderLabel(type: string): string {
  * terminal, not from a later catalog or checkout-settings read. Upload status is shown
  * separately so a pending or rejected upload is visible without altering the receipt.
  */
-export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry }: Props) {
+export function ReceiptModal({
+  db,
+  clientSaleId,
+  employeeName,
+  onClose,
+  onRetry,
+}: Props) {
   const [detail, setDetail] = useState<LocalSaleDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -124,8 +141,14 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
   const sale = detail?.sale ?? null;
   const status = sale?.status ?? 'pending';
 
-  const [printer, setPrinter] = useState<{ address: string; width: PrinterWidth } | null>(null);
-  const [printerForm, setPrinterForm] = useState<{ address: string; width: PrinterWidth } | null>(null);
+  const [printer, setPrinter] = useState<{
+    address: string;
+    width: PrinterWidth;
+  } | null>(null);
+  const [printerForm, setPrinterForm] = useState<{
+    address: string;
+    width: PrinterWidth;
+  } | null>(null);
   const [printing, setPrinting] = useState(false);
   const [printMessage, setPrintMessage] = useState<string | null>(null);
   const [printedHere, setPrintedHere] = useState(false);
@@ -133,8 +156,11 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
     setPrintMessage(null);
     setPrintedHere(false);
     setPrinterForm(null);
-    Promise.all([readSetting(db, PRINTER_ADDRESS), readSetting(db, PRINTER_WIDTH)]).then(
-      ([address, width]) => setPrinter(address ? { address, width: width === '48' ? 48 : 32 } : null),
+    Promise.all([
+      readSetting(db, PRINTER_ADDRESS),
+      readSetting(db, PRINTER_WIDTH),
+    ]).then(([address, width]) =>
+      setPrinter(address ? { address, width: width === '48' ? 48 : 32 } : null),
     );
   }, [db, clientSaleId]);
 
@@ -143,7 +169,11 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
     setPrinting(true);
     setPrintMessage(null);
     try {
-      const data = generateReceiptData(detail, employeeName(detail.sale.employeeUserId), printedHere);
+      const data = generateReceiptData(
+        detail,
+        employeeName(detail.sale.employeeUserId),
+        printedHere,
+      );
       await printReceipt(target.address, data, target.width);
       if (target !== printer) {
         await setSetting(db, PRINTER_ADDRESS, target.address.trim());
@@ -155,7 +185,11 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
       setPrintMessage('Sent to the printer.');
     } catch (caught) {
       // A printer problem never changes the sale; the receipt stays here to print again.
-      setPrintMessage(caught instanceof Error ? caught.message : 'The receipt could not be printed.');
+      setPrintMessage(
+        caught instanceof Error
+          ? caught.message
+          : 'The receipt could not be printed.',
+      );
     } finally {
       setPrinting(false);
     }
@@ -173,10 +207,20 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
           <View>
             <Text style={styles.eyebrow}>Receipt</Text>
             <Text style={styles.title}>
-              {sale ? formatCurrency(sale.total, sale.currencyScale, sale.currencyCode) : 'Sale'}
+              {sale
+                ? formatCurrency(
+                    sale.total,
+                    sale.currencyScale,
+                    sale.currencyCode,
+                  )
+                : 'Sale'}
             </Text>
           </View>
-          <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={styles.closeButton}
+          >
             <Text style={styles.closeText}>Close</Text>
           </Pressable>
           {detail && sale ? (
@@ -191,7 +235,9 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
               style={styles.printButton}
               testID="print-receipt"
             >
-              <Text style={styles.printButtonText}>{printing ? 'Printing…' : 'Print'}</Text>
+              <Text style={styles.printButtonText}>
+                {printing ? 'Printing…' : 'Print'}
+              </Text>
             </Pressable>
           ) : null}
         </View>
@@ -205,13 +251,18 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
             <Text style={styles.error}>{error}</Text>
           </View>
         ) : detail && sale ? (
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={styles.statusRow}>
               <Text style={[styles.statusPill, statusStyle(status)]}>
                 {localSaleStatusLabel(status)}
               </Text>
               {sale.serverSaleNumber !== null ? (
-                <Text style={styles.saleNumber}>Server sale #{sale.serverSaleNumber}</Text>
+                <Text style={styles.saleNumber}>
+                  Server sale #{sale.serverSaleNumber}
+                </Text>
               ) : (
                 <Text style={styles.saleNumber}>Local only</Text>
               )}
@@ -219,46 +270,61 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
 
             {status === 'pending' ? (
               <Text style={styles.notice}>
-                Saved on this terminal before upload. It uploads automatically when the server is
-                reachable; retrying uses the same sale id, so it cannot create a duplicate.
+                Saved on this terminal before upload. It uploads automatically
+                when the server is reachable; retrying uses the same sale id, so
+                it cannot create a duplicate.
               </Text>
             ) : status === 'rejected' ? (
               <Text style={styles.problem}>
-                The server rejected this sale. It remains on the terminal for review.
+                The server rejected this sale. It remains on the terminal for
+                review.
                 {sale.lastError ? ` ${sale.lastError}` : ''}
               </Text>
             ) : status === 'conflict' ? (
               <Text style={styles.problem}>
-                The server reports an idempotency conflict for this sale id. No additional sale
-                was created. This receipt needs owner review.
+                The server reports an idempotency conflict for this sale id. No
+                additional sale was created. This receipt needs owner review.
                 {sale.lastError ? ` ${sale.lastError}` : ''}
               </Text>
             ) : null}
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
-            {printMessage ? <Text style={styles.notice} testID="print-message">{printMessage}</Text> : null}
+            {printMessage ? (
+              <Text style={styles.notice} testID="print-message">
+                {printMessage}
+              </Text>
+            ) : null}
             {printerForm ? (
               <View style={styles.receipt} testID="printer-setup">
-                <Text style={styles.meta}>Printer address on this network (port 9100 if not given)</Text>
+                <Text style={styles.meta}>
+                  Printer address on this network (port 9100 if not given)
+                </Text>
                 <TextInput
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="url"
-                  onChangeText={(address) => setPrinterForm({ ...printerForm, address })}
+                  onChangeText={address =>
+                    setPrinterForm({ ...printerForm, address })
+                  }
                   placeholder="192.168.1.50"
                   style={styles.input}
                   testID="printer-address"
                   value={printerForm.address}
                 />
                 <View style={styles.statusRow}>
-                  {([32, 48] as const).map((width) => (
+                  {([32, 48] as const).map(width => (
                     <Pressable
                       accessibilityRole="button"
                       key={width}
                       onPress={() => setPrinterForm({ ...printerForm, width })}
-                      style={[styles.closeButton, printerForm.width === width && styles.selected]}
+                      style={[
+                        styles.closeButton,
+                        printerForm.width === width && styles.selected,
+                      ]}
                     >
-                      <Text style={styles.closeText}>{width === 32 ? '58 mm paper' : '80 mm paper'}</Text>
+                      <Text style={styles.closeText}>
+                        {width === 32 ? '58 mm paper' : '80 mm paper'}
+                      </Text>
                     </Pressable>
                   ))}
                 </View>
@@ -273,15 +339,24 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
                 </Pressable>
               </View>
             ) : printer ? (
-              <Pressable accessibilityRole="button" onPress={() => setPrinterForm(printer)}>
-                <Text style={styles.meta}>Printer: {printer.address} · change</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setPrinterForm(printer)}
+              >
+                <Text style={styles.meta}>
+                  Printer: {printer.address} · change
+                </Text>
               </Pressable>
             ) : null}
 
             <View style={styles.receipt}>
               <Text style={styles.storeName}>{sale.storeName}</Text>
-              <Text style={styles.meta}>{formatTimestamp(sale.clientCreatedAt)}</Text>
-              <Text style={styles.meta}>Employee: {employeeName(sale.employeeUserId)}</Text>
+              <Text style={styles.meta}>
+                {formatTimestamp(sale.clientCreatedAt)}
+              </Text>
+              <Text style={styles.meta}>
+                Employee: {employeeName(sale.employeeUserId)}
+              </Text>
               <Text style={styles.meta} numberOfLines={1}>
                 Client sale: {sale.clientSaleId}
               </Text>
@@ -293,7 +368,7 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
 
               <View style={styles.divider} />
 
-              {detail.lines.map((line) => (
+              {detail.lines.map(line => (
                 <View key={line.id} style={styles.line}>
                   <View style={styles.lineMain}>
                     <Text style={styles.lineName}>
@@ -305,13 +380,21 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
                     </Text>
                     {line.discount !== '0' ? (
                       <Text style={styles.lineMeta}>
-                        Discount {formatConfiguredMoney(line.discount, sale.currencyScale)}
+                        Discount{' '}
+                        {formatConfiguredMoney(
+                          line.discount,
+                          sale.currencyScale,
+                        )}
                       </Text>
                     ) : null}
                     {line.taxAmount !== '0' ? (
                       <Text style={styles.lineMeta}>
-                        Tax {formatConfiguredMoney(line.taxAmount, sale.currencyScale)} at{' '}
-                        {formatTaxRatePercent(line.taxRate)}
+                        Tax{' '}
+                        {formatConfiguredMoney(
+                          line.taxAmount,
+                          sale.currencyScale,
+                        )}{' '}
+                        at {formatTaxRatePercent(line.taxRate)}
                       </Text>
                     ) : null}
                   </View>
@@ -333,7 +416,11 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
                 <View style={styles.totalRow}>
                   <Text style={styles.totalLabel}>Discounts</Text>
                   <Text style={styles.totalValue}>
-                    -{formatConfiguredMoney(sale.discountTotal, sale.currencyScale)}
+                    -
+                    {formatConfiguredMoney(
+                      sale.discountTotal,
+                      sale.currencyScale,
+                    )}
                   </Text>
                 </View>
               ) : null}
@@ -347,7 +434,9 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
                 </Text>
               </View>
               <View style={[styles.totalRow, styles.grandTotalRow]}>
-                <Text style={styles.grandTotalLabel}>Total {sale.currencyCode}</Text>
+                <Text style={styles.grandTotalLabel}>
+                  Total {sale.currencyCode}
+                </Text>
                 <Text style={styles.grandTotalValue}>
                   {formatConfiguredMoney(sale.total, sale.currencyScale)}
                 </Text>
@@ -356,15 +445,21 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
               <View style={styles.divider} />
 
               <Text style={styles.sectionLabel}>Tenders</Text>
-              {detail.tenders.map((tender) => (
+              {detail.tenders.map(tender => (
                 <View key={tender.id} style={styles.tenderRow}>
                   <View style={styles.lineMain}>
-                    <Text style={styles.lineName}>{tenderLabel(tender.tenderType)}</Text>
+                    <Text style={styles.lineName}>
+                      {tenderLabel(tender.tenderType)}
+                    </Text>
                     {tender.reference ? (
-                      <Text style={styles.lineMeta}>Ref: {tender.reference}</Text>
+                      <Text style={styles.lineMeta}>
+                        Ref: {tender.reference}
+                      </Text>
                     ) : null}
                     {tender.externalResult ? (
-                      <Text style={styles.lineMeta}>Result: {tender.externalResult}</Text>
+                      <Text style={styles.lineMeta}>
+                        Result: {tender.externalResult}
+                      </Text>
                     ) : null}
                   </View>
                   <Text style={styles.lineTotal}>
@@ -382,8 +477,11 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
                 <View style={styles.totalRow}>
                   <Text style={styles.totalLabel}>Change</Text>
                   <Text style={styles.totalValue}>
-                  {formatConfiguredMoney(sale.changeTotal, sale.currencyScale)}
-                </Text>
+                    {formatConfiguredMoney(
+                      sale.changeTotal,
+                      sale.currencyScale,
+                    )}
+                  </Text>
                 </View>
               ) : null}
             </View>
@@ -415,7 +513,7 @@ export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry 
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f7f7f5' },
+  safe: { flex: 1, backgroundColor: '#f4f7f9' },
   header: {
     paddingHorizontal: 20,
     paddingVertical: 12,
@@ -423,21 +521,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
-    borderBottomColor: '#e4e4e7',
+    borderBottomColor: '#e6edf1',
   },
   eyebrow: {
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    color: '#71717a',
+    color: '#6b8191',
   },
-  title: { fontSize: 24, fontWeight: '700', color: '#18181b' },
+  title: { fontSize: 24, fontWeight: '700', color: '#0b2a3c' },
   closeButton: { paddingVertical: 8, paddingHorizontal: 4 },
-  closeText: { fontSize: 14, color: '#52525b', textDecorationLine: 'underline' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  closeText: {
+    fontSize: 14,
+    color: '#4a6273',
+    textDecorationLine: 'underline',
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
   content: { padding: 16, gap: 12 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   statusPill: {
     overflow: 'hidden',
     borderRadius: 999,
@@ -449,7 +560,7 @@ const styles = StyleSheet.create({
   statusSynced: { backgroundColor: '#dcfce7', color: '#166534' },
   statusPending: { backgroundColor: '#fef3c7', color: '#92400e' },
   statusProblem: { backgroundColor: '#fee2e2', color: '#991b1b' },
-  saleNumber: { fontSize: 12, color: '#71717a', fontFamily: 'monospace' },
+  saleNumber: { fontSize: 12, color: '#6b8191', fontFamily: 'monospace' },
   notice: {
     fontSize: 13,
     lineHeight: 19,
@@ -474,36 +585,50 @@ const styles = StyleSheet.create({
   receipt: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     borderRadius: 14,
     padding: 16,
     gap: 6,
   },
-  storeName: { fontSize: 18, fontWeight: '700', color: '#18181b' },
-  meta: { fontSize: 12, color: '#71717a' },
-  divider: { height: 1, backgroundColor: '#e4e4e7', marginVertical: 10 },
+  storeName: { fontSize: 18, fontWeight: '700', color: '#0b2a3c' },
+  meta: { fontSize: 12, color: '#6b8191' },
+  divider: { height: 1, backgroundColor: '#e6edf1', marginVertical: 10 },
   line: { flexDirection: 'row', gap: 12, paddingVertical: 5 },
   lineMain: { flex: 1, gap: 2 },
-  lineName: { fontSize: 14, fontWeight: '600', color: '#27272a' },
-  lineMeta: { fontSize: 12, color: '#71717a' },
-  lineTotal: { fontSize: 14, fontWeight: '600', color: '#18181b' },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 },
-  totalLabel: { fontSize: 13, color: '#52525b' },
-  totalValue: { fontSize: 13, color: '#27272a', fontFamily: 'monospace' },
-  grandTotalRow: { marginTop: 6, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
-  grandTotalLabel: { fontSize: 16, fontWeight: '700', color: '#18181b' },
-  grandTotalValue: { fontSize: 18, fontWeight: '700', color: '#18181b', fontFamily: 'monospace' },
+  lineName: { fontSize: 14, fontWeight: '600', color: '#123548' },
+  lineMeta: { fontSize: 12, color: '#6b8191' },
+  lineTotal: { fontSize: 14, fontWeight: '600', color: '#0b2a3c' },
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  totalLabel: { fontSize: 13, color: '#4a6273' },
+  totalValue: { fontSize: 13, color: '#123548', fontFamily: 'monospace' },
+  grandTotalRow: {
+    marginTop: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#e6edf1',
+  },
+  grandTotalLabel: { fontSize: 16, fontWeight: '700', color: '#0b2a3c' },
+  grandTotalValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0b2a3c',
+    fontFamily: 'monospace',
+  },
   sectionLabel: {
     fontSize: 11,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 1,
-    color: '#71717a',
+    color: '#6b8191',
     marginBottom: 4,
   },
   tenderRow: { flexDirection: 'row', gap: 12, paddingVertical: 4 },
   retryButton: {
-    backgroundColor: '#18181b',
+    backgroundColor: '#0b2a3c',
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
@@ -520,13 +645,13 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 15,
-    color: '#18181b',
+    color: '#0b2a3c',
   },
-  selected: { borderColor: '#18181b', borderWidth: 2 },
+  selected: { borderColor: '#0b2a3c', borderWidth: 2 },
   printButtonText: { color: '#ffffff', fontSize: 12, fontWeight: '600' },
 });

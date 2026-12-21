@@ -54,7 +54,9 @@ export function EnrollmentScreen({ db, onEnrolled }: Props) {
     try {
       normalized = normalizeBaseUrl(baseUrl);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Enter a valid server URL.');
+      setError(
+        caught instanceof Error ? caught.message : 'Enter a valid server URL.',
+      );
       return;
     }
 
@@ -90,15 +92,18 @@ export function EnrollmentScreen({ db, onEnrolled }: Props) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.flex}
       >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={styles.header}>
             <Text style={styles.eyebrow}>POS terminal</Text>
             <Text style={styles.title}>Connect this device</Text>
             <Text style={styles.subtitle}>
-              In the web admin open <Text style={styles.bold}>POS devices</Text> →{' '}
-              <Text style={styles.bold}>Enroll a terminal</Text>, copy the token shown once,
-              and enter it below. The catalog is cached for offline search after the first
-              sync.
+              In the web admin open <Text style={styles.bold}>POS devices</Text>{' '}
+              → <Text style={styles.bold}>Enroll a terminal</Text>, copy the
+              token shown once, and enter it below. The catalog is cached for
+              offline search after the first sync.
             </Text>
           </View>
 
@@ -133,10 +138,12 @@ export function EnrollmentScreen({ db, onEnrolled }: Props) {
               />
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setShowToken((visible) => !visible)}
+                onPress={() => setShowToken(visible => !visible)}
                 style={styles.showButton}
               >
-                <Text style={styles.showButtonText}>{showToken ? 'Hide' : 'Show'}</Text>
+                <Text style={styles.showButtonText}>
+                  {showToken ? 'Hide' : 'Show'}
+                </Text>
               </Pressable>
             </View>
 
@@ -159,7 +166,9 @@ export function EnrollmentScreen({ db, onEnrolled }: Props) {
               {pending ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (
-                <Text style={styles.primaryButtonText}>Connect &amp; sync catalog</Text>
+                <Text style={styles.primaryButtonText}>
+                  Connect &amp; sync catalog
+                </Text>
               )}
             </Pressable>
           </View>
@@ -172,7 +181,7 @@ export function EnrollmentScreen({ db, onEnrolled }: Props) {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: '#f7f7f5',
+    backgroundColor: '#f4f7f9',
   },
   flex: {
     flex: 1,
@@ -192,52 +201,52 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
-    color: '#71717a',
+    color: '#6b8191',
   },
   title: {
     fontSize: 30,
     fontWeight: '700',
-    color: '#18181b',
+    color: '#0b2a3c',
     letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 15,
     lineHeight: 22,
-    color: '#52525b',
+    color: '#4a6273',
   },
   bold: {
     fontWeight: '700',
-    color: '#27272a',
+    color: '#123548',
   },
   card: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     padding: 20,
     gap: 8,
   },
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#3f3f46',
+    color: '#2d4a5c',
   },
   spacedLabel: {
     marginTop: 12,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontSize: 15,
-    color: '#18181b',
+    color: '#0b2a3c',
     backgroundColor: '#ffffff',
   },
   hint: {
     fontSize: 12,
-    color: '#71717a',
+    color: '#6b8191',
   },
   tokenRow: {
     flexDirection: 'row',
@@ -254,7 +263,7 @@ const styles = StyleSheet.create({
   showButtonText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#3f3f46',
+    color: '#2d4a5c',
   },
   error: {
     marginTop: 8,
@@ -268,7 +277,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#18181b',
+    backgroundColor: '#0b2a3c',
   },
   buttonPressed: {
     opacity: 0.65,

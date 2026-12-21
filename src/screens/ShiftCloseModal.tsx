@@ -23,14 +23,21 @@ interface CloseProps {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'The shift could not be closed.';
+  return error instanceof Error
+    ? error.message
+    : 'The shift could not be closed.';
 }
 
 /**
  * Counted cash is the only financial value the closer supplies. Expected cash and
  * variance are returned by the server, which also revokes the employee session.
  */
-export function ShiftCloseModal({ shift, visible, onClose, onConfirm }: CloseProps) {
+export function ShiftCloseModal({
+  shift,
+  visible,
+  onClose,
+  onConfirm,
+}: CloseProps) {
   const [countedCash, setCountedCash] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,15 +77,26 @@ export function ShiftCloseModal({ shift, visible, onClose, onConfirm }: ClosePro
             <Text style={styles.title}>Count the drawer</Text>
             <Text style={styles.meta}>
               Opened {new Date(shift.openedAt).toLocaleString()} · float{' '}
-              {formatCurrency(shift.openingFloat, shift.currencyScale, shift.currencyCode)}
+              {formatCurrency(
+                shift.openingFloat,
+                shift.currencyScale,
+                shift.currencyCode,
+              )}
             </Text>
           </View>
-          <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={styles.closeButton}
+          >
             <Text style={styles.closeText}>Cancel</Text>
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={styles.summaryGrid}>
             <View style={styles.summaryCard}>
               <Text style={styles.sectionLabel}>Cash tenders</Text>
@@ -91,16 +109,25 @@ export function ShiftCloseModal({ shift, visible, onClose, onConfirm }: ClosePro
               </Text>
               <Text style={styles.meta}>
                 Change{' '}
-                {formatCurrency(shift.changeTotal, shift.currencyScale, shift.currencyCode)}
+                {formatCurrency(
+                  shift.changeTotal,
+                  shift.currencyScale,
+                  shift.currencyCode,
+                )}
               </Text>
             </View>
             <View style={styles.summaryCard}>
               <Text style={styles.sectionLabel}>Expected cash</Text>
               <Text style={styles.summaryValue}>
-                {formatCurrency(shift.expectedCash, shift.currencyScale, shift.currencyCode)}
+                {formatCurrency(
+                  shift.expectedCash,
+                  shift.currencyScale,
+                  shift.currencyCode,
+                )}
               </Text>
               <Text style={styles.meta}>
-                {shift.saleCount} completed sale{shift.saleCount === 1 ? '' : 's'}
+                {shift.saleCount} completed sale
+                {shift.saleCount === 1 ? '' : 's'}
               </Text>
             </View>
           </View>
@@ -109,7 +136,7 @@ export function ShiftCloseModal({ shift, visible, onClose, onConfirm }: ClosePro
             <Text style={styles.sectionLabel}>Counted cash</Text>
             <TextInput
               keyboardType="decimal-pad"
-              onChangeText={(value) => {
+              onChangeText={value => {
                 setCountedCash(value);
                 setError(null);
               }}
@@ -130,9 +157,10 @@ export function ShiftCloseModal({ shift, visible, onClose, onConfirm }: ClosePro
           </View>
 
           <Text style={styles.footnote}>
-            Expected cash and variance are computed by the server from the opening float,
-            linked cash tenders and change. Closing also revokes this employee session.
-            Queued sales recorded before this close are still uploaded for manager review.
+            Expected cash and variance are computed by the server from the
+            opening float, linked cash tenders and change. Closing also revokes
+            this employee session. Queued sales recorded before this close are
+            still uploaded for manager review.
           </Text>
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -165,7 +193,11 @@ interface ClosedProps {
 }
 
 /** Terminal-side receipt for the close. The authoritative record remains on the server. */
-export function ShiftClosedScreen({ shift, employeeName, onDone }: ClosedProps) {
+export function ShiftClosedScreen({
+  shift,
+  employeeName,
+  onDone,
+}: ClosedProps) {
   const variance = shift.variance ?? '0';
   const hasVariance = variance !== '0';
 
@@ -176,7 +208,8 @@ export function ShiftClosedScreen({ shift, employeeName, onDone }: ClosedProps) 
           <Text style={styles.eyebrow}>Shift closed</Text>
           <Text style={styles.title}>Drawer counted</Text>
           <Text style={styles.meta}>
-            {employeeName} · {new Date(shift.closedAt ?? shift.openedAt).toLocaleString()}
+            {employeeName} ·{' '}
+            {new Date(shift.closedAt ?? shift.openedAt).toLocaleString()}
           </Text>
         </View>
 
@@ -184,7 +217,11 @@ export function ShiftClosedScreen({ shift, employeeName, onDone }: ClosedProps) 
           <View style={styles.summaryCard}>
             <Text style={styles.sectionLabel}>Expected</Text>
             <Text style={styles.summaryValue}>
-              {formatCurrency(shift.expectedCash, shift.currencyScale, shift.currencyCode)}
+              {formatCurrency(
+                shift.expectedCash,
+                shift.currencyScale,
+                shift.currencyCode,
+              )}
             </Text>
           </View>
           <View style={styles.summaryCard}>
@@ -203,23 +240,40 @@ export function ShiftClosedScreen({ shift, employeeName, onDone }: ClosedProps) 
 
         <View style={[styles.card, hasVariance && styles.varianceCard]}>
           <Text style={styles.sectionLabel}>Variance</Text>
-          <Text style={[styles.varianceValue, hasVariance && styles.varianceText]}>
+          <Text
+            style={[styles.varianceValue, hasVariance && styles.varianceText]}
+          >
             {formatCurrency(variance, shift.currencyScale, shift.currencyCode)}
           </Text>
           <Text style={styles.meta}>
             Opening float{' '}
-            {formatCurrency(shift.openingFloat, shift.currencyScale, shift.currencyCode)} ·
-            cash tenders{' '}
-            {formatCurrency(shift.cashTendersTotal, shift.currencyScale, shift.currencyCode)} ·
-            change {formatCurrency(shift.changeTotal, shift.currencyScale, shift.currencyCode)}
+            {formatCurrency(
+              shift.openingFloat,
+              shift.currencyScale,
+              shift.currencyCode,
+            )}{' '}
+            · cash tenders{' '}
+            {formatCurrency(
+              shift.cashTendersTotal,
+              shift.currencyScale,
+              shift.currencyCode,
+            )}{' '}
+            · change{' '}
+            {formatCurrency(
+              shift.changeTotal,
+              shift.currencyScale,
+              shift.currencyCode,
+            )}
           </Text>
-          {shift.closingNote ? <Text style={styles.noteText}>{shift.closingNote}</Text> : null}
+          {shift.closingNote ? (
+            <Text style={styles.noteText}>{shift.closingNote}</Text>
+          ) : null}
         </View>
 
         <Text style={styles.footnote}>
-          The employee session is now signed out. Any receipt recorded before the close
-          stays on this terminal and is uploaded with its original shift and employee
-          session for manager review.
+          The employee session is now signed out. Any receipt recorded before
+          the close stays on this terminal and is uploaded with its original
+          shift and employee session for manager review.
         </Text>
 
         <Pressable
@@ -236,12 +290,12 @@ export function ShiftClosedScreen({ shift, employeeName, onDone }: ClosedProps) 
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f7f7f5' },
+  safe: { flex: 1, backgroundColor: '#f4f7f9' },
   header: {
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e4e4e7',
+    borderBottomColor: '#e6edf1',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
@@ -253,19 +307,28 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    color: '#71717a',
+    color: '#6b8191',
   },
-  title: { fontSize: 26, fontWeight: '700', color: '#18181b', letterSpacing: -0.5 },
-  meta: { fontSize: 12, lineHeight: 17, color: '#71717a' },
+  title: {
+    fontSize: 26,
+    fontWeight: '700',
+    color: '#0b2a3c',
+    letterSpacing: -0.5,
+  },
+  meta: { fontSize: 12, lineHeight: 17, color: '#6b8191' },
   closeButton: { paddingVertical: 8 },
-  closeText: { fontSize: 14, color: '#52525b', textDecorationLine: 'underline' },
+  closeText: {
+    fontSize: 14,
+    color: '#4a6273',
+    textDecorationLine: 'underline',
+  },
   content: { padding: 20, gap: 14, flexGrow: 1 },
   summaryGrid: { flexDirection: 'row', gap: 10 },
   summaryCard: {
     flex: 1,
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     borderRadius: 12,
     padding: 14,
     gap: 3,
@@ -275,53 +338,68 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 1,
-    color: '#71717a',
+    color: '#6b8191',
   },
-  summaryValue: { fontSize: 20, fontWeight: '700', color: '#18181b', fontFamily: 'monospace' },
+  summaryValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#0b2a3c',
+    fontFamily: 'monospace',
+  },
   card: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     borderRadius: 12,
     padding: 14,
     gap: 8,
   },
   varianceCard: { borderColor: '#fecaca', backgroundColor: '#fef2f2' },
-  varianceValue: { fontSize: 24, fontWeight: '700', color: '#166534', fontFamily: 'monospace' },
+  varianceValue: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#166534',
+    fontFamily: 'monospace',
+  },
   varianceText: { color: '#b91c1c' },
-  noteText: { fontSize: 13, color: '#3f3f46', fontStyle: 'italic' },
+  noteText: { fontSize: 13, color: '#2d4a5c', fontStyle: 'italic' },
   input: {
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 9,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontSize: 22,
     fontFamily: 'monospace',
-    color: '#18181b',
+    color: '#0b2a3c',
     backgroundColor: '#ffffff',
   },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46', marginTop: 5 },
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2d4a5c',
+    marginTop: 5,
+  },
   noteInput: {
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 9,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
-    color: '#18181b',
+    color: '#0b2a3c',
     backgroundColor: '#ffffff',
   },
-  footnote: { fontSize: 12, lineHeight: 18, color: '#71717a' },
+  footnote: { fontSize: 12, lineHeight: 18, color: '#6b8191' },
   error: { fontSize: 13, color: '#b91c1c' },
   footer: {
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: '#e4e4e7',
-    backgroundColor: '#f7f7f5',
+    borderTopColor: '#e6edf1',
+    backgroundColor: '#f4f7f9',
   },
   primaryButton: {
-    backgroundColor: '#18181b',
+    backgroundColor: '#0b2a3c',
     borderRadius: 10,
     paddingVertical: 15,
     alignItems: 'center',

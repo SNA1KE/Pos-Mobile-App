@@ -23,7 +23,9 @@ interface Props {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'The shift could not be opened.';
+  return error instanceof Error
+    ? error.message
+    : 'The shift could not be opened.';
 }
 
 /**
@@ -76,25 +78,31 @@ export function ShiftOpenScreen({
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.header}>
           <Text style={styles.eyebrow}>Open shift required</Text>
-          <Text style={styles.title}>{session.displayName ?? session.email}</Text>
+          <Text style={styles.title}>
+            {session.displayName ?? session.email}
+          </Text>
           <Text style={styles.meta}>
-            {session.role} · store {session.storeId.slice(0, 8)} · session expires{' '}
-            {new Date(session.expiresAt).toLocaleTimeString()}
+            {session.role} · store {session.storeId.slice(0, 8)} · session
+            expires {new Date(session.expiresAt).toLocaleTimeString()}
           </Text>
         </View>
 
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>Opening float</Text>
           <Text style={styles.helper}>
-            Count the cash already in the drawer. Expected cash is this float plus cash
-            tenders less change; the server computes it and cannot be overridden.
+            Count the cash already in the drawer. Expected cash is this float
+            plus cash tenders less change; the server computes it and cannot be
+            overridden.
           </Text>
           <TextInput
             keyboardType="decimal-pad"
-            onChangeText={(value) => {
+            onChangeText={value => {
               setOpeningFloat(value);
               setError(null);
             }}
@@ -103,13 +111,17 @@ export function ShiftOpenScreen({
             testID="opening-float"
             value={openingFloat}
           />
-          <Text style={styles.currencyHint}>Exact decimal amount; count the drawer first.</Text>
+          <Text style={styles.currencyHint}>
+            Exact decimal amount; count the drawer first.
+          </Text>
         </View>
 
         {shiftLoading ? (
           <View style={styles.loadingRow}>
             <ActivityIndicator />
-            <Text style={styles.meta}>Checking this terminal for an open shift…</Text>
+            <Text style={styles.meta}>
+              Checking this terminal for an open shift…
+            </Text>
           </View>
         ) : null}
         {shiftError ? <Text style={styles.error}>{shiftError}</Text> : null}
@@ -119,7 +131,10 @@ export function ShiftOpenScreen({
           accessibilityRole="button"
           disabled={busy || shiftLoading}
           onPress={submit}
-          style={[styles.primaryButton, (busy || shiftLoading) && styles.disabled]}
+          style={[
+            styles.primaryButton,
+            (busy || shiftLoading) && styles.disabled,
+          ]}
           testID="open-shift"
         >
           {busy ? (
@@ -142,7 +157,11 @@ export function ShiftOpenScreen({
               <Text style={styles.secondaryText}>Check again</Text>
             )}
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={onSignOut} style={styles.linkButton}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onSignOut}
+            style={styles.linkButton}
+          >
             <Text style={styles.linkText}>Sign out employee</Text>
           </Pressable>
         </View>
@@ -186,18 +205,26 @@ export function ShiftBlockedScreen({
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <Text style={styles.eyebrow}>Drawer already open</Text>
-          <Text style={styles.title}>{shift.employeeDisplayName ?? shift.employeeEmail ?? 'Another employee'}</Text>
+          <Text style={styles.title}>
+            {shift.employeeDisplayName ??
+              shift.employeeEmail ??
+              'Another employee'}
+          </Text>
           <Text style={styles.meta}>
-            This terminal has an open shift owned by that employee. Only that employee can
-            close it on the terminal; a manager or owner can close it in the web admin.
+            This terminal has an open shift owned by that employee. Only that
+            employee can close it on the terminal; a manager or owner can close
+            it in the web admin.
           </Text>
         </View>
 
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>Open shift</Text>
-          <Text style={styles.meta}>Opened {new Date(shift.openedAt).toLocaleString()}</Text>
           <Text style={styles.meta}>
-            Opening float {shift.currencyCode} {shift.openingFloat} · {shift.saleCount} sale
+            Opened {new Date(shift.openedAt).toLocaleString()}
+          </Text>
+          <Text style={styles.meta}>
+            Opening float {shift.currencyCode} {shift.openingFloat} ·{' '}
+            {shift.saleCount} sale
             {shift.saleCount === 1 ? '' : 's'}
           </Text>
           <Text style={styles.meta}>
@@ -207,8 +234,12 @@ export function ShiftBlockedScreen({
 
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>Current sign-in</Text>
-          <Text style={styles.employeeName}>{session.displayName ?? session.email}</Text>
-          <Text style={styles.meta}>{session.role} · {session.email}</Text>
+          <Text style={styles.employeeName}>
+            {session.displayName ?? session.email}
+          </Text>
+          <Text style={styles.meta}>
+            {session.role} · {session.email}
+          </Text>
         </View>
 
         {shiftError ? <Text style={styles.error}>{shiftError}</Text> : null}
@@ -241,7 +272,7 @@ export function ShiftBlockedScreen({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f7f7f5' },
+  safe: { flex: 1, backgroundColor: '#f4f7f9' },
   content: { padding: 20, gap: 14, flexGrow: 1, justifyContent: 'center' },
   header: { gap: 2 },
   eyebrow: {
@@ -249,14 +280,19 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    color: '#71717a',
+    color: '#6b8191',
   },
-  title: { fontSize: 26, fontWeight: '700', color: '#18181b', letterSpacing: -0.5 },
-  meta: { fontSize: 12, color: '#71717a' },
+  title: {
+    fontSize: 26,
+    fontWeight: '700',
+    color: '#0b2a3c',
+    letterSpacing: -0.5,
+  },
+  meta: { fontSize: 12, color: '#6b8191' },
   card: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     borderRadius: 12,
     padding: 14,
     gap: 9,
@@ -266,25 +302,25 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 1,
-    color: '#71717a',
+    color: '#6b8191',
   },
-  helper: { fontSize: 13, lineHeight: 19, color: '#52525b' },
-  employeeName: { fontSize: 15, fontWeight: '600', color: '#27272a' },
+  helper: { fontSize: 13, lineHeight: 19, color: '#4a6273' },
+  employeeName: { fontSize: 15, fontWeight: '600', color: '#123548' },
   input: {
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 9,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontSize: 22,
     fontFamily: 'monospace',
-    color: '#18181b',
+    color: '#0b2a3c',
     backgroundColor: '#ffffff',
   },
-  currencyHint: { fontSize: 11, color: '#a1a1aa' },
+  currencyHint: { fontSize: 11, color: '#9fb0bc' },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   primaryButton: {
-    backgroundColor: '#18181b',
+    backgroundColor: '#0b2a3c',
     borderRadius: 10,
     paddingVertical: 15,
     alignItems: 'center',
@@ -292,13 +328,13 @@ const styles = StyleSheet.create({
   primaryText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
   secondaryButton: {
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 9,
     paddingVertical: 10,
     paddingHorizontal: 18,
     alignItems: 'center',
   },
-  secondaryText: { fontSize: 13, fontWeight: '600', color: '#27272a' },
+  secondaryText: { fontSize: 13, fontWeight: '600', color: '#123548' },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -306,7 +342,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   linkButton: { paddingVertical: 8 },
-  linkText: { fontSize: 13, color: '#52525b', textDecorationLine: 'underline' },
+  linkText: { fontSize: 13, color: '#4a6273', textDecorationLine: 'underline' },
   error: { fontSize: 13, color: '#b91c1c' },
   disabled: { opacity: 0.4 },
 });

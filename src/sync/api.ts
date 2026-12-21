@@ -1,4 +1,8 @@
-import { CatalogProtocolError, parseCatalogPage, type CatalogPage } from './types';
+import {
+  CatalogProtocolError,
+  parseCatalogPage,
+  type CatalogPage,
+} from './types';
 
 /**
  * Thin HTTP client for the catalog pull endpoint. `fetchImpl` is injected so tests can
@@ -7,7 +11,9 @@ import { CatalogProtocolError, parseCatalogPage, type CatalogPage } from './type
  */
 
 export class SyncUnauthorizedError extends Error {
-  constructor(message = 'This device is not authorized. Ask an owner to enroll it again.') {
+  constructor(
+    message = 'This device is not authorized. Ask an owner to enroll it again.',
+  ) {
     super(message);
     this.name = 'SyncUnauthorizedError';
   }
@@ -45,7 +51,8 @@ export async function fetchEventsPage(
   const baseUrl = normalizeBaseUrl(options.baseUrl);
   const limit = options.limit ?? 200;
   const url = `${baseUrl}/api/sync/events?cursor=${options.cursor}&limit=${limit}`;
-  const fetchImpl = options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
+  const fetchImpl =
+    options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
   if (typeof fetchImpl !== 'function') {
     throw new SyncNetworkError('Fetch is not available on this device.');
   }
@@ -53,7 +60,9 @@ export async function fetchEventsPage(
   const controller =
     typeof AbortController === 'undefined' ? null : new AbortController();
   const timeoutMs = options.timeoutMs ?? 15000;
-  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const timer = controller
+    ? setTimeout(() => controller.abort(), timeoutMs)
+    : null;
 
   let response: FetchResponseLike;
   try {
@@ -69,7 +78,11 @@ export async function fetchEventsPage(
       throw new SyncNetworkError('The sync request timed out.');
     }
     const detail = error instanceof Error ? error.message : String(error);
-    throw new SyncNetworkError(detail ? `The server could not be reached: ${detail}` : 'The server could not be reached.');
+    throw new SyncNetworkError(
+      detail
+        ? `The server could not be reached: ${detail}`
+        : 'The server could not be reached.',
+    );
   } finally {
     if (timer) {
       clearTimeout(timer);
@@ -84,7 +97,10 @@ export async function fetchEventsPage(
   try {
     body = await response.json();
   } catch {
-    throw new SyncRequestError(response.status, 'The server returned an unreadable response.');
+    throw new SyncRequestError(
+      response.status,
+      'The server returned an unreadable response.',
+    );
   }
 
   if (!response.ok) {
@@ -124,15 +140,21 @@ declare const __DEV__: boolean;
 export function normalizeBaseUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, '');
   if (!/^https?:\/\/[^\s/]+/i.test(trimmed)) {
-    throw new CatalogProtocolError('Server URL must start with http:// or https://');
+    throw new CatalogProtocolError(
+      'Server URL must start with http:// or https://',
+    );
   }
   // Release builds must not use insecure remote HTTP. Local development endpoints
   // (localhost / 127.0.0.1 / 10.0.2.2) remain allowed for emulator testing.
   if (!__DEV__) {
     const isHttp = /^http:\/\//i.test(trimmed);
-    const isLocal = /\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:|\/|$)/i.test(trimmed);
+    const isLocal = /\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:|\/|$)/i.test(
+      trimmed,
+    );
     if (isHttp && !isLocal) {
-      throw new CatalogProtocolError('Release builds require an HTTPS backend URL.');
+      throw new CatalogProtocolError(
+        'Release builds require an HTTPS backend URL.',
+      );
     }
   }
   return trimmed;
@@ -144,7 +166,8 @@ export async function fetchCatalogPage(
   const baseUrl = normalizeBaseUrl(options.baseUrl);
   const limit = options.limit ?? 200;
   const url = `${baseUrl}/api/sync/catalog?cursor=${options.cursor}&limit=${limit}`;
-  const fetchImpl = options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
+  const fetchImpl =
+    options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
   if (typeof fetchImpl !== 'function') {
     throw new SyncNetworkError('Fetch is not available on this device.');
   }
@@ -152,7 +175,9 @@ export async function fetchCatalogPage(
   const controller =
     typeof AbortController === 'undefined' ? null : new AbortController();
   const timeoutMs = options.timeoutMs ?? 15000;
-  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const timer = controller
+    ? setTimeout(() => controller.abort(), timeoutMs)
+    : null;
 
   let response: FetchResponseLike;
   try {
@@ -170,7 +195,9 @@ export async function fetchCatalogPage(
     // Preserve the underlying cause for diagnostics without leaking secrets.
     const detail = error instanceof Error ? error.message : String(error);
     throw new SyncNetworkError(
-      detail ? `The server could not be reached: ${detail}` : 'The server could not be reached.',
+      detail
+        ? `The server could not be reached: ${detail}`
+        : 'The server could not be reached.',
     );
   } finally {
     if (timer) {
@@ -186,7 +213,10 @@ export async function fetchCatalogPage(
   try {
     body = await response.json();
   } catch {
-    throw new SyncRequestError(response.status, 'The server returned an unreadable response.');
+    throw new SyncRequestError(
+      response.status,
+      'The server returned an unreadable response.',
+    );
   }
 
   if (!response.ok) {
@@ -224,7 +254,8 @@ export async function fetchInventorySnapshot(
 ): Promise<InventorySnapshotResponse> {
   const baseUrl = normalizeBaseUrl(options.baseUrl);
   const url = `${baseUrl}/api/sync/inventory/snapshot`;
-  const fetchImpl = options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
+  const fetchImpl =
+    options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
   if (typeof fetchImpl !== 'function') {
     throw new SyncNetworkError('Fetch is not available on this device.');
   }
@@ -232,7 +263,9 @@ export async function fetchInventorySnapshot(
   const controller =
     typeof AbortController === 'undefined' ? null : new AbortController();
   const timeoutMs = options.timeoutMs ?? 15000;
-  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const timer = controller
+    ? setTimeout(() => controller.abort(), timeoutMs)
+    : null;
 
   let response: FetchResponseLike;
   try {
@@ -249,7 +282,9 @@ export async function fetchInventorySnapshot(
     }
     const detail = error instanceof Error ? error.message : String(error);
     throw new SyncNetworkError(
-      detail ? `The server could not be reached: ${detail}` : 'The server could not be reached.',
+      detail
+        ? `The server could not be reached: ${detail}`
+        : 'The server could not be reached.',
     );
   } finally {
     if (timer) {
@@ -265,7 +300,10 @@ export async function fetchInventorySnapshot(
   try {
     body = await response.json();
   } catch {
-    throw new SyncRequestError(response.status, 'The server returned an unreadable response.');
+    throw new SyncRequestError(
+      response.status,
+      'The server returned an unreadable response.',
+    );
   }
 
   if (!response.ok) {
@@ -282,7 +320,10 @@ export async function fetchInventorySnapshot(
   }
   const b = body as Record<string, unknown>;
   if (b.schemaVersion !== 1) {
-    throw new SyncRequestError(response.status, 'Unsupported snapshot schema version.');
+    throw new SyncRequestError(
+      response.status,
+      'Unsupported snapshot schema version.',
+    );
   }
   if (typeof b.snapshotId !== 'string' || b.snapshotId.length === 0) {
     throw new SyncRequestError(response.status, 'Invalid snapshot ID.');
@@ -290,7 +331,10 @@ export async function fetchInventorySnapshot(
   if (typeof b.storeId !== 'string' || b.storeId.length === 0) {
     throw new SyncRequestError(response.status, 'Invalid store ID.');
   }
-  if (typeof b.cursorWatermark !== 'string' || !/^\d+$/.test(b.cursorWatermark)) {
+  if (
+    typeof b.cursorWatermark !== 'string' ||
+    !/^\d+$/.test(b.cursorWatermark)
+  ) {
     throw new SyncRequestError(response.status, 'Invalid cursor watermark.');
   }
   if (!Array.isArray(b.balances)) {
@@ -304,13 +348,56 @@ export async function fetchInventorySnapshot(
     if (typeof entry.variantId !== 'string' || entry.variantId.length === 0) {
       throw new SyncRequestError(response.status, 'Invalid variant ID.');
     }
-    if (typeof entry.quantity !== 'string' || !/^\d+(\.\d+)?$/.test(entry.quantity)) {
+    if (
+      typeof entry.quantity !== 'string' ||
+      !/^\d+(\.\d+)?$/.test(entry.quantity)
+    ) {
       throw new SyncRequestError(response.status, 'Invalid quantity.');
     }
-    if (entry.lowStockThreshold !== null && typeof entry.lowStockThreshold !== 'string') {
-      throw new SyncRequestError(response.status, 'Invalid low-stock threshold.');
+    if (
+      entry.lowStockThreshold !== null &&
+      typeof entry.lowStockThreshold !== 'string'
+    ) {
+      throw new SyncRequestError(
+        response.status,
+        'Invalid low-stock threshold.',
+      );
     }
   }
 
   return body as InventorySnapshotResponse;
+}
+
+/**
+ * Asked after a refused sync: 'paused' means the business account is paused by the
+ * platform (keep sales and wait); anything else is treated as a refused till. Never
+ * throws: an unreachable server answers 'unknown'.
+ */
+export async function fetchDeviceStatus(options: {
+  baseUrl: string;
+  token: string;
+  fetchImpl?: FetchLike;
+}): Promise<'active' | 'paused' | 'unknown'> {
+  const fetchImpl =
+    options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
+  try {
+    const response = await fetchImpl(
+      `${normalizeBaseUrl(options.baseUrl)}/api/sync/device-status`,
+      {
+        headers: {
+          Authorization: `Bearer ${options.token}`,
+          Accept: 'application/json',
+        },
+      },
+    );
+    if (!response.ok) {
+      return 'unknown';
+    }
+    const body = (await response.json()) as { status?: unknown };
+    return body.status === 'paused' || body.status === 'active'
+      ? body.status
+      : 'unknown';
+  } catch {
+    return 'unknown';
+  }
 }

@@ -33,7 +33,9 @@ interface Props {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'The sale could not be completed.';
+  return error instanceof Error
+    ? error.message
+    : 'The sale could not be completed.';
 }
 
 function tenderTitle(type: TenderType): string {
@@ -72,11 +74,17 @@ export function CheckoutModal({
 
   const previewResult = useMemo(() => {
     try {
-      return { preview: previewSale(config, lines), error: null as string | null };
+      return {
+        preview: previewSale(config, lines),
+        error: null as string | null,
+      };
     } catch (caught) {
       return {
         preview: null,
-        error: caught instanceof SaleValidationError ? caught.message : errorMessage(caught),
+        error:
+          caught instanceof SaleValidationError
+            ? caught.message
+            : errorMessage(caught),
       };
     }
   }, [config, lines]);
@@ -102,10 +110,20 @@ export function CheckoutModal({
   const amountCheck = useMemo(() => {
     const normalized = normalizeMoneyInput(amount);
     if (normalized === null || normalized === '0') {
-      return { value: null, short: null, change: null, error: 'Enter a tender amount.' };
+      return {
+        value: null,
+        short: null,
+        change: null,
+        error: 'Enter a tender amount.',
+      };
     }
     if (compareMoney(normalized, total) < 0) {
-      return { value: normalized, short: true, change: null, error: 'Tender is less than the total.' };
+      return {
+        value: normalized,
+        short: true,
+        change: null,
+        error: 'Tender is less than the total.',
+      };
     }
     const change = subtractMoney(normalized, total, scale);
     if (compareMoney(change, '0') > 0 && tenderType !== 'cash') {
@@ -113,13 +131,15 @@ export function CheckoutModal({
         value: normalized,
         short: false,
         change,
-        error: 'Only cash can produce change. Reduce this tender to the exact total.',
+        error:
+          'Only cash can produce change. Reduce this tender to the exact total.',
       };
     }
     return { value: normalized, short: false, change, error: null };
   }, [amount, scale, tenderType, total]);
 
-  const referenceRequired = tenderType === 'check' || tenderType === 'external_terminal';
+  const referenceRequired =
+    tenderType === 'check' || tenderType === 'external_terminal';
   const canComplete =
     !busy &&
     previewResult.preview !== null &&
@@ -129,12 +149,14 @@ export function CheckoutModal({
 
   function changeQuantity(variantId: string, quantity: string) {
     onLinesChange(
-      lines.map((line) => (line.variantId === variantId ? { ...line, quantity } : line)),
+      lines.map(line =>
+        line.variantId === variantId ? { ...line, quantity } : line,
+      ),
     );
   }
 
   function removeLine(variantId: string) {
-    onLinesChange(lines.filter((line) => line.variantId !== variantId));
+    onLinesChange(lines.filter(line => line.variantId !== variantId));
   }
 
   function selectTender(type: TenderType) {
@@ -175,21 +197,30 @@ export function CheckoutModal({
             <Text style={styles.title}>{config.storeName}</Text>
             <Text style={styles.meta}>
               {settings
-                ? `${settings.currencyCode} · tax ${formatTaxRatePercent(settings.taxRate)}${
-                    settings.taxInclusive ? ' included' : ''
-                  }`
+                ? `${settings.currencyCode} · tax ${formatTaxRatePercent(
+                    settings.taxRate,
+                  )}${settings.taxInclusive ? ' included' : ''}`
                 : 'Checkout is not configured'}
             </Text>
           </View>
-          <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={styles.closeButton}
+          >
             <Text style={styles.closeText}>Cancel</Text>
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {previewResult.error ? <Text style={styles.error}>{previewResult.error}</Text> : null}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          {previewResult.error ? (
+            <Text style={styles.error}>{previewResult.error}</Text>
+          ) : null}
 
-          {previewResult.preview?.lines.map((line) => (
+          {previewResult.preview?.lines.map(line => (
             <View key={line.variantId} style={styles.lineCard}>
               <View style={styles.lineTop}>
                 <View style={styles.lineText}>
@@ -210,7 +241,7 @@ export function CheckoutModal({
                 <TextInput
                   autoCorrect={false}
                   keyboardType="decimal-pad"
-                  onChangeText={(value) => changeQuantity(line.variantId, value)}
+                  onChangeText={value => changeQuantity(line.variantId, value)}
                   style={styles.qtyInput}
                   testID={`quantity-${line.sku}`}
                   value={line.quantity}
@@ -229,9 +260,11 @@ export function CheckoutModal({
           <View style={styles.card}>
             <Text style={styles.sectionLabel}>Signed-in employee</Text>
             <View style={[styles.employeeRow, styles.employeeSelected]}>
-              <View>
-                <Text style={styles.employeeEmail}>{employee.displayName ?? employee.email}</Text>
-                <Text style={styles.meta}>{employee.role} · {employee.email}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.employeeEmail}>
+                  {employee.displayName ?? employee.email}
+                </Text>
+                <Text style={styles.meta}>{employee.role}</Text>
               </View>
               <Text style={styles.employeeCheck}>Fixed for this sale</Text>
             </View>
@@ -240,13 +273,16 @@ export function CheckoutModal({
           <View style={styles.card}>
             <Text style={styles.sectionLabel}>Tender</Text>
             <View style={styles.tenderButtons}>
-              {(['cash', 'check', 'external_terminal'] as const).map((type) => (
+              {(['cash', 'check', 'external_terminal'] as const).map(type => (
                 <Pressable
                   accessibilityRole="radio"
                   accessibilityState={{ checked: tenderType === type }}
                   key={type}
                   onPress={() => selectTender(type)}
-                  style={[styles.tenderButton, tenderType === type && styles.tenderSelected]}
+                  style={[
+                    styles.tenderButton,
+                    tenderType === type && styles.tenderSelected,
+                  ]}
                 >
                   <Text
                     style={[
@@ -263,7 +299,7 @@ export function CheckoutModal({
             <Text style={styles.fieldLabel}>Amount tendered</Text>
             <TextInput
               keyboardType="decimal-pad"
-              onChangeText={(value) => {
+              onChangeText={value => {
                 setAutoAmount(false);
                 setAmount(value);
               }}
@@ -276,14 +312,18 @@ export function CheckoutModal({
             {referenceRequired ? (
               <>
                 <Text style={styles.fieldLabel}>
-                  {tenderType === 'check' ? 'Check number / reference' : 'Terminal reference'}
+                  {tenderType === 'check'
+                    ? 'Check number / reference'
+                    : 'Terminal reference'}
                 </Text>
                 <TextInput
                   autoCapitalize="characters"
                   autoCorrect={false}
                   onChangeText={setReference}
                   placeholder={
-                    tenderType === 'check' ? 'Required check reference' : 'Required terminal reference'
+                    tenderType === 'check'
+                      ? 'Required check reference'
+                      : 'Required terminal reference'
                   }
                   style={styles.input}
                   testID="tender-reference"
@@ -292,8 +332,12 @@ export function CheckoutModal({
               </>
             ) : null}
 
-            {amountCheck.error ? <Text style={styles.fieldError}>{amountCheck.error}</Text> : null}
-            {!amountCheck.error && amountCheck.change && compareMoney(amountCheck.change, '0') > 0 ? (
+            {amountCheck.error ? (
+              <Text style={styles.fieldError}>{amountCheck.error}</Text>
+            ) : null}
+            {!amountCheck.error &&
+            amountCheck.change &&
+            compareMoney(amountCheck.change, '0') > 0 ? (
               <Text style={styles.changeText}>
                 Change due: {formatConfiguredMoney(amountCheck.change, scale)}
               </Text>
@@ -304,13 +348,19 @@ export function CheckoutModal({
             <View style={styles.totalRow}>
               <Text style={styles.meta}>Subtotal</Text>
               <Text style={styles.totalValue}>
-                {formatConfiguredMoney(previewResult.preview?.totals.subtotal ?? '0', scale)}
+                {formatConfiguredMoney(
+                  previewResult.preview?.totals.subtotal ?? '0',
+                  scale,
+                )}
               </Text>
             </View>
             <View style={styles.totalRow}>
               <Text style={styles.meta}>Tax</Text>
               <Text style={styles.totalValue}>
-                {formatConfiguredMoney(previewResult.preview?.totals.taxTotal ?? '0', scale)}
+                {formatConfiguredMoney(
+                  previewResult.preview?.totals.taxTotal ?? '0',
+                  scale,
+                )}
               </Text>
             </View>
             <View style={[styles.totalRow, styles.grandRow]}>
@@ -323,8 +373,8 @@ export function CheckoutModal({
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Text style={styles.footnote}>
-            Completing writes the receipt to this terminal first. Upload happens after and can be
-            retried safely.
+            Completing writes the receipt to this terminal first. Upload happens
+            after and can be retried safely.
           </Text>
         </ScrollView>
 
@@ -353,12 +403,12 @@ export function CheckoutModal({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f7f7f5' },
+  safe: { flex: 1, backgroundColor: '#f4f7f9' },
   header: {
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e4e4e7',
+    borderBottomColor: '#e6edf1',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
@@ -369,37 +419,46 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    color: '#71717a',
+    color: '#6b8191',
   },
-  title: { fontSize: 24, fontWeight: '700', color: '#18181b' },
-  meta: { fontSize: 12, color: '#71717a' },
+  title: { fontSize: 24, fontWeight: '700', color: '#0b2a3c' },
+  meta: { fontSize: 12, color: '#6b8191' },
   closeButton: { paddingVertical: 8 },
-  closeText: { fontSize: 14, color: '#52525b', textDecorationLine: 'underline' },
+  closeText: {
+    fontSize: 14,
+    color: '#4a6273',
+    textDecorationLine: 'underline',
+  },
   content: { padding: 16, gap: 12, paddingBottom: 24 },
   error: { fontSize: 13, color: '#b91c1c' },
   lineCard: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     borderRadius: 12,
     padding: 14,
     gap: 10,
   },
   lineTop: { flexDirection: 'row', gap: 12 },
   lineText: { flex: 1, gap: 2 },
-  lineName: { fontSize: 15, fontWeight: '600', color: '#18181b' },
-  lineTotal: { fontSize: 15, fontWeight: '600', color: '#18181b', fontFamily: 'monospace' },
+  lineName: { fontSize: 15, fontWeight: '600', color: '#0b2a3c' },
+  lineTotal: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#0b2a3c',
+    fontFamily: 'monospace',
+  },
   lineControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  qtyLabel: { fontSize: 12, color: '#71717a' },
+  qtyLabel: { fontSize: 12, color: '#6b8191' },
   qtyInput: {
     width: 78,
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 6,
     fontSize: 14,
-    color: '#18181b',
+    color: '#0b2a3c',
     backgroundColor: '#ffffff',
   },
   removeButton: { marginLeft: 'auto', paddingVertical: 6 },
@@ -407,7 +466,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     borderRadius: 12,
     padding: 14,
     gap: 8,
@@ -417,7 +476,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 1,
-    color: '#71717a',
+    color: '#6b8191',
     marginBottom: 2,
   },
   employeeRow: {
@@ -425,58 +484,82 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e6edf1',
     borderRadius: 9,
     padding: 10,
   },
-  employeeSelected: { borderColor: '#18181b', backgroundColor: '#fafafa' },
-  employeeEmail: { fontSize: 14, fontWeight: '600', color: '#27272a' },
-  employeeCheck: { fontSize: 12, color: '#52525b' },
+  employeeSelected: { borderColor: '#0b2a3c', backgroundColor: '#f8fafb' },
+  employeeEmail: { fontSize: 14, fontWeight: '600', color: '#123548' },
+  employeeCheck: { fontSize: 12, color: '#4a6273' },
   tenderButtons: { flexDirection: 'row', gap: 8 },
   tenderButton: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 9,
     paddingVertical: 10,
     paddingHorizontal: 6,
     alignItems: 'center',
   },
-  tenderSelected: { backgroundColor: '#18181b', borderColor: '#18181b' },
-  tenderButtonText: { fontSize: 12, fontWeight: '600', color: '#3f3f46', textAlign: 'center' },
+  tenderSelected: { backgroundColor: '#0b2a3c', borderColor: '#0b2a3c' },
+  tenderButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#2d4a5c',
+    textAlign: 'center',
+  },
   tenderButtonTextSelected: { color: '#ffffff' },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46', marginTop: 4 },
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2d4a5c',
+    marginTop: 4,
+  },
   input: {
     borderWidth: 1,
-    borderColor: '#d4d4d8',
+    borderColor: '#d7e1e7',
     borderRadius: 9,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
-    color: '#18181b',
+    color: '#0b2a3c',
     backgroundColor: '#ffffff',
   },
   fieldError: { fontSize: 12, color: '#b91c1c' },
   changeText: { fontSize: 13, fontWeight: '600', color: '#166534' },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 },
-  totalValue: { fontSize: 14, color: '#27272a', fontFamily: 'monospace' },
-  grandRow: { borderTopWidth: 1, borderTopColor: '#e4e4e7', marginTop: 4, paddingTop: 8 },
-  grandLabel: { fontSize: 16, fontWeight: '700', color: '#18181b' },
-  grandValue: { fontSize: 18, fontWeight: '700', color: '#18181b', fontFamily: 'monospace' },
-  footnote: { fontSize: 12, lineHeight: 17, color: '#71717a' },
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  totalValue: { fontSize: 14, color: '#123548', fontFamily: 'monospace' },
+  grandRow: {
+    borderTopWidth: 1,
+    borderTopColor: '#e6edf1',
+    marginTop: 4,
+    paddingTop: 8,
+  },
+  grandLabel: { fontSize: 16, fontWeight: '700', color: '#0b2a3c' },
+  grandValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0b2a3c',
+    fontFamily: 'monospace',
+  },
+  footnote: { fontSize: 12, lineHeight: 17, color: '#6b8191' },
   footer: {
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: '#e4e4e7',
-    backgroundColor: '#f7f7f5',
+    borderTopColor: '#e6edf1',
+    backgroundColor: '#f4f7f9',
   },
   completeButton: {
-    backgroundColor: '#18181b',
-    borderRadius: 10,
-    paddingVertical: 15,
+    backgroundColor: '#ef5b45',
+    borderRadius: 14,
+    paddingVertical: 17,
     alignItems: 'center',
   },
-  completeText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
+  completeText: { color: '#ffffff', fontSize: 18, fontWeight: '800' },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.4 },
 });
