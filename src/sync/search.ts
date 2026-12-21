@@ -1,6 +1,9 @@
 import type { Database } from '@nozbe/watermelondb';
 
-import { Product, Variant } from '../db/models';
+import { Q } from '@nozbe/watermelondb';
+
+import { InventoryBalance, Product, Variant } from '../db/models';
+import { formatConfiguredMoney } from '../sales/format';
 
 /**
  * Offline catalog read model.
@@ -50,6 +53,15 @@ export async function loadCatalog(db: Database): Promise<CatalogEntry[]> {
     .sort(compareEntries);
 }
 
+/** Stock per variant as of the last sync; sales not uploaded yet are not deducted. */
+export async function loadStock(db: Database, storeId: string): Promise<Map<string, string>> {
+  const balances = await db
+    .get<InventoryBalance>('inventory_balances')
+    .query(Q.where('store_id', storeId))
+    .fetch();
+  return new Map(balances.map((balance) => [balance.variantExternalRef, balance.quantity]));
+}
+
 /** Case-insensitive substring match over product and variant identifiers. */
 export function searchCatalog<T extends SearchableEntry>(entries: T[], query: string): T[] {
   const term = query.trim().toLowerCase();
@@ -93,10 +105,14 @@ function compareEntries(a: CatalogEntry, b: CatalogEntry): number {
   return a.product.name.localeCompare(b.product.name);
 }
 
-/** Display-only trimming of a server decimal string; never used for arithmetic. */
-export function formatPrice(value: string): string {
-  if (!value.includes('.')) {
-    return value;
-  }
-  return value.replace(/0+$/, '').replace(/\.$/, '');
+/**
+ * Display-only. Pads to the store's currency scale ("10" -> "10.00") when it is known,
+ * and never hides extra decimals a price really has.
+ */
+export function formatPrice(value: string, scale?: number): string {
+  const trimmed = value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
+  const decimals = trimmed.split('.')[1]?.length ?? 0;
+  return scale === undefined || decimals > scale
+    ? trimmed
+    : formatConfiguredMoney(trimmed, scale);
 }

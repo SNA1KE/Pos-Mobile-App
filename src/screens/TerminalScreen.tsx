@@ -1,4 +1,5 @@
 import type { Database } from '@nozbe/watermelondb';
+import { Q } from '@nozbe/watermelondb';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,17 +14,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { LocalSale, RemoteSale } from '../db/models';
+import { LocalSale, RemoteSale, StoreShift } from '../db/models';
 import type { DeviceConfig } from '../db/settings';
 import { readLastSyncedAt, resetLocalState } from '../db/settings';
 import {
   closeShift,
   fetchCurrentShift,
-  loginEmployee,
+  loginEmployeeWithPass,
   logoutEmployee,
   openShift,
   OpsUnauthorizedError,
 } from '../ops/api';
+import { openShiftOffline, savePass, signInOffline, uploadPendingShifts } from '../ops/offline';
 import { clearOpsState, loadOpsState, saveOpsState } from '../ops/storage';
 import {
   EMPTY_OPS_STATE,
@@ -32,7 +34,7 @@ import {
   type OpsShift,
   type OpsState,
 } from '../ops/types';
-import { formatCurrency, formatTimestamp } from '../sales/format';
+import { formatCurrency, formatTaxRatePercent, formatTimestamp } from '../sales/format';
 import { loadCheckoutConfig, syncCheckoutConfig } from '../sales/config';
 import {
   addQuantityWhole,
@@ -47,17 +49,19 @@ import {
 } from '../sales/local';
 import { configIsReady, type CheckoutConfig, type Employee } from '../sales/types';
 import { syncPendingSales, uploadLocalSale } from '../sales/upload';
-import { SyncUnauthorizedError } from '../sync/api';
+import { SyncNetworkError, SyncUnauthorizedError } from '../sync/api';
 import { syncEvents, syncInventorySnapshot } from '../sync/engine';
 import {
   formatPrice,
   loadCatalog,
+  loadStock,
   searchCatalog,
   type CatalogEntry,
 } from '../sync/search';
 import { CheckoutModal } from './CheckoutModal';
 import { EmployeeLoginScreen } from './EmployeeLoginScreen';
 import { ReceiptModal } from './ReceiptModal';
+import { RemoteReceiptModal } from './RemoteReceiptModal';
 import { ShiftCloseModal, ShiftClosedScreen } from './ShiftCloseModal';
 import { ShiftBlockedScreen, ShiftOpenScreen } from './ShiftOpenScreen';
 import useScannerMobile from '../scanner/useScannerMobile';
@@ -96,6 +100,7 @@ function statusPillStyle(status: LocalSale['status']) {
 export function TerminalScreen({ db, config, onSignedOut }: Props) {
   const [tab, setTab] = useState<Tab>('sell');
   const [entries, setEntries] = useState<CatalogEntry[]>([]);
+  const [stock, setStock] = useState<Map<string, string>>(new Map());
   const [query, setQuery] = useState('');
   const [syncState, setSyncState] = useState<SyncState>('syncing');
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -132,12 +137,14 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
   const [cart, setCart] = useState<DraftLine[]>([]);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [receiptId, setReceiptId] = useState<string | null>(null);
+  const [remoteReceipt, setRemoteReceipt] = useState<RemoteSale | null>(null);
   const [sales, setSales] = useState<Array<LocalSale | RemoteSale>>([]);
   const [pendingCount, setPendingCount] = useState(0);
 
   const [opsState, setOpsState] = useState<OpsState>(EMPTY_OPS_STATE);
   const [opsLoading, setOpsLoading] = useState(true);
   const [opsError, setOpsError] = useState<string | null>(null);
+  const [storeDrawers, setStoreDrawers] = useState<StoreShift[]>([]);
   const [shiftLoading, setShiftLoading] = useState(false);
   const [shiftError, setShiftError] = useState<string | null>(null);
   const [shiftCloseOpen, setShiftCloseOpen] = useState(false);
@@ -174,9 +181,14 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
 
   const refreshCatalog = useCallback(async () => {
     try {
-      const [items, last] = await Promise.all([loadCatalog(db), readLastSyncedAt(db)]);
+      const [items, levels, last] = await Promise.all([
+        loadCatalog(db),
+        loadStock(db, config.storeId),
+        readLastSyncedAt(db),
+      ]);
       if (mounted.current) {
         setEntries(items);
+        setStock(levels);
         setLastSyncedAt(last);
       }
     } catch (caught) {
@@ -184,7 +196,7 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
         setSyncError(messageFor(caught));
       }
     }
-  }, [db]);
+  }, [config.storeId, db]);
 
   const refreshSales = useCallback(async () => {
     try {
@@ -227,7 +239,7 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
 
   const refreshShiftFor = useCallback(
     async (session: OpsEmployeeSession) => {
-      if (opsRef.current.employeeSession?.token !== session.token) {
+      if (opsRef.current.employeeSession?.token !== session.token || session.offline) {
         return;
       }
       setShiftLoading(true);
@@ -264,6 +276,30 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     [commitOps, config.baseUrl, config.token, db],
   );
 
+  /** Other open drawers in this store, and whether a manager closed this till's own drawer. */
+  const refreshDrawers = useCallback(async () => {
+    const shifts = await db
+      .get<StoreShift>('store_shifts')
+      .query(Q.where('store_id', config.storeId))
+      .fetch();
+    const own = opsRef.current.shift;
+    const session = opsRef.current.employeeSession;
+    const closedHere = own && shifts.find((s) => s.shiftId === own.id && s.status === 'closed');
+    if (closedHere && session) {
+      if (session.offline) {
+        await commitOps({ employeeSession: session, shift: null });
+      }
+      await refreshShiftFor(session);
+      // Shown on the open-shift screen the till falls back to (the refresh clears old messages first).
+      if (closedHere.closedBy === 'manager' && mounted.current) {
+        setShiftError('A manager closed this drawer from the web dashboard. Count the cash and open a new shift.');
+      }
+    }
+    if (mounted.current) {
+      setStoreDrawers(shifts.filter((s) => s.status === 'open' && s.shiftId !== own?.id));
+    }
+  }, [commitOps, config.storeId, db, refreshShiftFor]);
+
   const runCatalogSync = useCallback(async () => {
     if (catalogSyncing.current || !mounted.current || !appActive.current) {
       return;
@@ -291,6 +327,8 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
         setLastSyncedAt(Date.now());
       }
       await refreshCatalog();
+      await refreshSales();
+      await refreshDrawers();
     } catch (caught) {
       if (!mounted.current) {
         return;
@@ -315,7 +353,7 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     } finally {
       catalogSyncing.current = false;
     }
-  }, [config.baseUrl, config.token, config.storeId, db, refreshCatalog]);
+  }, [config.baseUrl, config.token, config.storeId, db, refreshCatalog, refreshDrawers, refreshSales]);
 
   const runConfigSync = useCallback(async () => {
     if (configSyncingRef.current || !mounted.current || !appActive.current) {
@@ -352,6 +390,13 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     }
     uploading.current = true;
     try {
+      const drawers = await uploadPendingShifts({ db, baseUrl: config.baseUrl, token: config.token });
+      if (drawers.waiting > 0) {
+        if (mounted.current) {
+          setSaleSyncError(drawers.error ?? 'A drawer opened offline is waiting to upload.');
+        }
+        return;
+      }
       const result = await syncPendingSales({
         db,
         baseUrl: config.baseUrl,
@@ -361,7 +406,7 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
         setSaleSyncError(
           result.failed > 0
             ? (result.firstError ?? 'Some sales are waiting to upload.')
-            : null,
+            : drawers.error,
         );
       }
     } catch (caught) {
@@ -386,18 +431,39 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
   }, [db]);
 
   async function signInEmployee(employee: Employee, pin: string): Promise<void> {
-    const session = await loginEmployee({
-      baseUrl: config.baseUrl,
-      token: config.token,
-      employeeUserId: employee.id,
-      pin,
-    });
+    let session: OpsEmployeeSession;
+    try {
+      const result = await loginEmployeeWithPass({
+        baseUrl: config.baseUrl,
+        token: config.token,
+        employeeUserId: employee.id,
+        pin,
+      });
+      session = result.session;
+      if (result.offlinePass) {
+        await savePass(db, result.offlinePass);
+      }
+    } catch (caught) {
+      if (!(caught instanceof SyncNetworkError)) {
+        throw caught;
+      }
+      // No internet: check the PIN against this employee's offline pass.
+      session = await signInOffline(db, employee.id, pin);
+    }
     setOpsError(null);
     setShiftError(null);
     setCart([]);
     setCheckoutOpen(false);
     setReceiptId(null);
+    if (session.offline) {
+      // Keep the drawer this till already has open (whoever owns it).
+      const kept = opsRef.current.shift;
+      await commitOps({ employeeSession: session, shift: kept?.status === 'open' ? kept : null });
+      return;
+    }
     await commitOps({ employeeSession: session, shift: null });
+    // A drawer opened offline must reach the server before the live shift is fetched.
+    await runUploads();
     await refreshShiftFor(session);
   }
 
@@ -407,6 +473,15 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       return;
     }
     const shift = opsRef.current.shift;
+    if (session.offline) {
+      setCart([]);
+      setCheckoutOpen(false);
+      setReceiptId(null);
+      setShiftCloseOpen(false);
+      setShiftError(null);
+      await commitOps({ employeeSession: null, shift: shift?.status === 'open' ? shift : null });
+      return;
+    }
     if (
       shift &&
       shift.status === 'open' &&
@@ -446,12 +521,27 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     if (!session) {
       throw new Error('Sign in an employee before opening a shift.');
     }
-    const opened = await openShift({
-      baseUrl: config.baseUrl,
-      token: config.token,
-      employeeToken: session.token,
-      openingFloat,
-    });
+    let opened: OpsShift;
+    try {
+      if (session.offline) {
+        throw new SyncNetworkError();
+      }
+      opened = await openShift({
+        baseUrl: config.baseUrl,
+        token: config.token,
+        employeeToken: session.token,
+        openingFloat,
+      });
+    } catch (caught) {
+      if (!(caught instanceof SyncNetworkError) || !settings) {
+        throw caught;
+      }
+      // No internet: open the drawer here; it uploads with its own id when back online.
+      opened = await openShiftOffline(db, session, openingFloat, {
+        code: settings.currencyCode,
+        scale: settings.currencyScale,
+      });
+    }
     setShiftError(null);
     await commitOps({ employeeSession: session, shift: opened });
   }
@@ -461,6 +551,11 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     const shift = opsRef.current.shift;
     if (!session || !shift) {
       throw new Error('There is no open shift on this terminal.');
+    }
+    if (session.offline) {
+      throw new Error(
+        'Closing a drawer needs internet. When it is back, sign out and sign in again with your PIN.',
+      );
     }
     const closed = await closeShift({
       baseUrl: config.baseUrl,
@@ -555,12 +650,14 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     }
     const delay = Math.max(0, session.expiresAt - Date.now());
     const timer = setTimeout(() => {
-      opsRef.current = EMPTY_OPS_STATE;
-      setOpsState(EMPTY_OPS_STATE);
+      const kept = opsRef.current.shift;
+      const next = { employeeSession: null, shift: kept?.status === 'open' ? kept : null };
+      opsRef.current = next;
+      setOpsState(next);
       setOpsError('The employee session expired. Sign in again.');
       setCart([]);
       setCheckoutOpen(false);
-      clearOpsState(db).catch(() => undefined);
+      saveOpsState(db, next).catch(() => undefined);
     }, delay);
     return () => clearTimeout(timer);
   }, [db, opsState.employeeSession]);
@@ -605,11 +702,18 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
   useEffect(() => {
     const timer = setInterval(() => {
       if (appActive.current) {
+        // Pull too, so stock, prices and sales from other tills arrive without a tap.
         runUploads();
+        runCatalogSync();
       }
     }, 30000);
     return () => clearInterval(timer);
-  }, [runUploads]);
+  }, [runCatalogSync, runUploads]);
+
+  const employeeName = (userId: string) => {
+    const employee = checkoutConfig?.employees.find((candidate) => candidate.id === userId);
+    return employee?.displayName ?? employee?.email ?? 'Former employee';
+  };
 
   const visibleEntries = useMemo(() => searchCatalog(entries, query), [entries, query]);
 
@@ -852,7 +956,7 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
     if (configError) {
       return `Using checkout settings cached ${formatTimestamp(checkoutConfig.fetchedAt)}`;
     }
-    return `Checkout ${checkoutConfig.settings.currencyCode} · tax ${checkoutConfig.settings.taxRate} · ${checkoutConfig.employees.length} employee${
+    return `Checkout ${checkoutConfig.settings.currencyCode} · tax ${formatTaxRatePercent(checkoutConfig.settings.taxRate)} · ${checkoutConfig.employees.length} employee${
       checkoutConfig.employees.length === 1 ? '' : 's'
     }`;
   })();
@@ -960,6 +1064,11 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
             <Text style={styles.shiftTitle} testID="shift-employee">
               {fixedEmployee?.displayName ?? employeeSession.email} · shift open
             </Text>
+            {employeeSession.offline ? (
+              <Text style={styles.shiftMeta} testID="offline-sign-in">
+                Signed in without internet. Closing the drawer needs an online sign-in.
+              </Text>
+            ) : null}
             <Text style={styles.shiftMeta}>
               Opened {formatTimestamp(Date.parse(activeShift.openedAt))} · float{' '}
               {formatCurrency(
@@ -983,6 +1092,14 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
               )}{' '}
               · {activeShift.saleCount} sale{activeShift.saleCount === 1 ? '' : 's'}
             </Text>
+            {storeDrawers.length > 0 ? (
+              <Text style={styles.shiftMeta} testID="other-drawers">
+                Also open:{' '}
+                {storeDrawers
+                  .map((d) => `${employeeName(d.employeeUserId)} since ${formatTimestamp(d.openedAt)}`)
+                  .join(', ')}
+              </Text>
+            ) : null}
             {shiftLoading ? <Text style={styles.shiftMeta}>Refreshing drawer totals…</Text> : null}
             {shiftError ? <Text style={styles.shiftError}>{shiftError}</Text> : null}
           </View>
@@ -1041,6 +1158,7 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
           <FlatList
             contentContainerStyle={styles.listContent}
             data={visibleEntries}
+            extraData={[stock, checkoutConfig, ready]}
             keyboardShouldPersistTaps="handled"
             keyExtractor={(entry) => entry.product.id}
             ListEmptyComponent={
@@ -1062,6 +1180,8 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
             renderItem={({ item }) => (
               <ProductCard
                 entry={item}
+                stock={stock}
+                currencyScale={checkoutConfig?.settings?.currencyScale}
                 canSell={ready}
                 onAdd={(variant) => addToCart(item, variant)}
               />
@@ -1107,7 +1227,11 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
           renderItem={({ item }) => (
             <Pressable
               accessibilityRole="button"
-              onPress={() => { if (item instanceof LocalSale) setReceiptId(item.clientSaleId); }}
+              onPress={() =>
+                item instanceof LocalSale
+                  ? setReceiptId(item.clientSaleId)
+                  : setRemoteReceipt(item)
+              }
               style={({ pressed }) => [styles.receiptRow, pressed && styles.pressed]}
             >
               <View style={styles.receiptRowMain}>
@@ -1115,7 +1239,7 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
                   {formatCurrency(item.total, item.currencyScale, item.currencyCode)}
                 </Text>
                 <Text style={styles.receiptMeta}>
-                  {formatTimestamp(item instanceof LocalSale ? item.clientCreatedAt : item.serverCreatedAt)} · {item instanceof LocalSale ? item.employeeEmail : item.employeeUserId}
+                  {formatTimestamp(item instanceof LocalSale ? item.clientCreatedAt : item.serverCreatedAt)} · {employeeName(item.employeeUserId)}
                 </Text>
                 <Text style={styles.receiptMeta} numberOfLines={1}>
                   {item instanceof RemoteSale ? item.serverSaleId : item.clientSaleId}
@@ -1151,8 +1275,16 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
       <ReceiptModal
         clientSaleId={receiptId}
         db={db}
+        employeeName={employeeName}
         onClose={() => setReceiptId(null)}
         onRetry={retrySale}
+      />
+
+      <RemoteReceiptModal
+        db={db}
+        employeeName={remoteReceipt ? employeeName(remoteReceipt.employeeUserId) : ''}
+        onClose={() => setRemoteReceipt(null)}
+        sale={remoteReceipt}
       />
     </SafeAreaView>
   );
@@ -1160,10 +1292,14 @@ export function TerminalScreen({ db, config, onSignedOut }: Props) {
 
 function ProductCard({
   entry,
+  stock,
+  currencyScale,
   canSell,
   onAdd,
 }: {
   entry: CatalogEntry;
+  stock: Map<string, string>;
+  currencyScale: number | undefined;
   canSell: boolean;
   onAdd: (variant: CatalogEntry['variants'][number]) => void;
 }) {
@@ -1196,8 +1332,11 @@ function ProductCard({
                   {variant.sku}
                   {variant.barcode ? ` · ${variant.barcode}` : ''}
                 </Text>
+                <Text style={styles.variantMeta} testID={`stock-${variant.sku}`}>
+                  {stock.get(variant.externalRef) ?? '0'} in stock
+                </Text>
               </View>
-              <Text style={styles.price}>{formatPrice(variant.sellingPrice)}</Text>
+              <Text style={styles.price}>{formatPrice(variant.sellingPrice, currencyScale)}</Text>
               <Pressable
                 accessibilityRole="button"
                 disabled={cannotSell}

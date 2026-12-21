@@ -130,7 +130,7 @@ const localSaleTendersTable = tableSchema({
   ],
 });
 
-export const CATALOG_SCHEMA_VERSION = 5;
+export const CATALOG_SCHEMA_VERSION = 6;
 
 const remoteSalesTable = tableSchema({
   name: 'remote_sales',
@@ -189,6 +189,21 @@ const inventoryBalancesTable = tableSchema({
   ],
 });
 
+/** Drawers in this store, from shift events, so every till sees who is working. */
+const storeShiftsTable = tableSchema({
+  name: 'store_shifts',
+  columns: [
+    { name: 'shift_id', type: 'string', isIndexed: true },
+    { name: 'store_id', type: 'string', isIndexed: true },
+    { name: 'device_id', type: 'string' },
+    { name: 'employee_user_id', type: 'string' },
+    { name: 'status', type: 'string' },
+    { name: 'opened_at', type: 'number' },
+    { name: 'closed_at', type: 'number', isOptional: true },
+    { name: 'closed_by', type: 'string', isOptional: true },
+  ],
+});
+
 export const catalogSchema = appSchema({
   version: CATALOG_SCHEMA_VERSION,
   tables: [
@@ -203,7 +218,17 @@ export const catalogSchema = appSchema({
     remoteSaleLinesTable,
     remoteSaleTendersTable,
     inventoryBalancesTable,
+    storeShiftsTable,
   ],
+});
+
+/** `local_sales` as version 2 created it; version 3 adds the shift columns. */
+const SHIFT_COLUMNS = ['employee_session_id', 'employee_session_token', 'shift_id'];
+const localSalesTableV2 = tableSchema({
+  name: 'local_sales',
+  columns: localSalesTable.columnArray.filter(
+    (column) => !SHIFT_COLUMNS.includes(column.name),
+  ),
 });
 
 /**
@@ -216,7 +241,7 @@ export const catalogMigrations = schemaMigrations({
     {
       toVersion: 2,
       steps: [
-        { type: 'create_table', schema: localSalesTable },
+        { type: 'create_table', schema: localSalesTableV2 },
         { type: 'create_table', schema: localSaleLinesTable },
         { type: 'create_table', schema: localSaleTendersTable },
       ],
@@ -247,12 +272,16 @@ export const catalogMigrations = schemaMigrations({
     {
       toVersion: 5,
       steps: [
-        { type: 'sql', sql: 'CREATE TABLE sync_events_new (id TEXT PRIMARY KEY, position TEXT NOT NULL, event_type TEXT NOT NULL, applied_at INTEGER NOT NULL);' },
-        { type: 'sql', sql: 'INSERT INTO sync_events_new (id, position, event_type, applied_at) SELECT id, CAST(position AS TEXT), event_type, applied_at FROM sync_events;' },
+        { type: 'sql', sql: 'CREATE TABLE sync_events_new (id TEXT PRIMARY KEY, _changed TEXT, _status TEXT, position TEXT NOT NULL, event_type TEXT NOT NULL, applied_at INTEGER NOT NULL);' },
+        { type: 'sql', sql: 'INSERT INTO sync_events_new (id, _changed, _status, position, event_type, applied_at) SELECT id, _changed, _status, CAST(position AS TEXT), event_type, applied_at FROM sync_events;' },
         { type: 'sql', sql: 'DROP TABLE sync_events;' },
         { type: 'sql', sql: 'ALTER TABLE sync_events_new RENAME TO sync_events;' },
         { type: 'sql', sql: 'CREATE INDEX sync_events_position_idx ON sync_events (position);' },
       ],
+    },
+    {
+      toVersion: 6,
+      steps: [{ type: 'create_table', schema: storeShiftsTable }],
     },
   ],
 });

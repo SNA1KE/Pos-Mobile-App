@@ -315,7 +315,7 @@ function normalizeTenders(
   return { tenders: normalized, tendersTotal, changeTotal };
 }
 
-function createClientSaleId(): string {
+export function createClientSaleId(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
     const random = Math.floor(Math.random() * 16);
     const value = character === 'x' ? random : (random % 4) + 8;

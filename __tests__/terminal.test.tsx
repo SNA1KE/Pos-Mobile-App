@@ -1,10 +1,17 @@
 import React from 'react';
+import { Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
 import { saveCheckoutConfig } from '../src/sales/config';
 import { listLocalSales } from '../src/sales/local';
 import { syncPendingSales } from '../src/sales/upload';
-import { Product, Variant } from '../src/db/models';
+import {
+  InventoryBalance,
+  Product,
+  RemoteSale,
+  RemoteSaleLine,
+  Variant,
+} from '../src/db/models';
 import { saveOpsState } from '../src/ops/storage';
 import { TerminalScreen } from '../src/screens/TerminalScreen';
 import { employeeSession, openShift } from '../test-utils/ops';
@@ -104,6 +111,38 @@ describe('TerminalScreen offline checkout UI', () => {
           record.archivedAt = null;
           record.remoteUpdatedAt = 1;
         });
+        await db.get<InventoryBalance>('inventory_balances').create((record) => {
+          record.storeId = STORE_ID;
+          record.variantExternalRef = VARIANT_ID;
+          record.quantity = '4';
+          record.lastAppliedPosition = '1';
+        });
+        // A sale synced from another till.
+        await db.get<RemoteSale>('remote_sales').create((record) => {
+          record.serverSaleId = 'remote-1';
+          record.serverSaleNumber = 7;
+          record.storeId = STORE_ID;
+          record.employeeUserId = 'someone-else';
+          record.currencyCode = 'USD';
+          record.currencyScale = 2;
+          record.subtotal = '30';
+          record.taxTotal = '3';
+          record.discountTotal = '0';
+          record.total = '33';
+          record.status = 'completed';
+          record.sourceEventPosition = '1';
+          record.serverCreatedAt = 1;
+          record.appliedAt = 1;
+        });
+        await db.get<RemoteSaleLine>('remote_sale_lines').create((record) => {
+          record.remoteSaleServerId = 'remote-1';
+          record.sku = 'UI-SKU';
+          record.productName = 'Remote Coffee';
+          record.quantity = '3';
+          record.unitPrice = '10';
+          record.taxAmount = '3';
+          record.lineTotal = '33';
+        });
       });
 
       await ReactTestRenderer.act(async () => {
@@ -123,6 +162,15 @@ describe('TerminalScreen offline checkout UI', () => {
         renderer!.root.findAllByProps({ testID: 'catalog-search-input' }).length,
       ).toBeGreaterThan(0);
       expect(renderer!.root.findAllByProps({ testID: 'add-UI-SKU' }).length).toBeGreaterThan(0);
+
+      /** Every piece of text on screen, one element per line. */
+      const screen = () =>
+        renderer!.root
+          .findAllByType(Text)
+          .map((node) => [node.props.children].flat(3).filter((x) => typeof x !== 'object').join(''))
+          .join('\n');
+      expect(screen()).toContain('4 in stock');
+      expect(screen()).toContain('10.00');
 
       await ReactTestRenderer.act(async () => {
         renderer!.root.findByProps({ testID: 'add-UI-SKU' }).props.onPress();
@@ -181,6 +229,29 @@ describe('TerminalScreen offline checkout UI', () => {
 
       // The receipt modal is opened immediately from the local ledger.
       expect(renderer!.root.findAllByProps({ testID: 'receipt-retry' }).length).toBeGreaterThan(0);
+      // Receipts must not print a literal backslash-n; Print asks for the printer address first.
+      expect(screen()).toContain('UI-SKU · 2 × 10');
+      expect(screen()).not.toContain('\\n');
+      expect(screen().split('\n')).toContain('Print');
+
+      // A sale from another till opens with its own lines.
+      const press = async (text: string) => {
+        let target = renderer!.root
+          .findAllByType(Text)
+          .find((node) => [node.props.children].flat().join('') === text)!;
+        while (!target.props.onPress) {
+          target = target.parent!;
+        }
+        await ReactTestRenderer.act(async () => {
+          target.props.onPress();
+          for (let index = 0; index < 6; index += 1) {
+            await flush();
+          }
+        });
+      };
+      await press('Receipts (2)');
+      await press('USD 33.00');
+      expect(screen()).toContain('Remote Coffee');
     } finally {
       if (renderer) {
         await ReactTestRenderer.act(async () => {

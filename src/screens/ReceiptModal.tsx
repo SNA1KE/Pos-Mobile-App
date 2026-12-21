@@ -2,12 +2,12 @@ import type { Database } from '@nozbe/watermelondb';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,11 +19,13 @@ import {
   localSaleStatusLabel,
   type LocalSaleDetail,
 } from '../sales/local';
-import { generateReceiptData, noopPrinterModule } from '../printer/printer';
+import { readSetting, setSetting } from '../db/settings';
+import { generateReceiptData, printReceipt, type PrinterWidth } from '../printer/printer';
 
 interface Props {
   db: Database;
   clientSaleId: string | null;
+  employeeName: (userId: string) => string;
   onClose: () => void;
   onRetry: (clientSaleId: string) => Promise<void>;
 }
@@ -32,36 +34,8 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'The receipt could not be loaded.';
 }
 
-/** Default printer configuration (58mm, auto-cut). */
-const defaultPrinterConfig: import('../printer/printer').PrinterConfig = {
-  layout: '58mm',
-  leftMargin: 0,
-  rightMargin: 0,
-  lineSpacing: 30,
-  autoCut: true,
-};
-
-/** Printer module instance (noop by default; native module replaces it). */
-let printerModule: import('../printer/printer').PrinterModule = noopPrinterModule;
-
-/** Set the printer module (native bridge should call this). */
-export function setPrinterModule(module: import('../printer/printer').PrinterModule): void {
-  printerModule = module;
-}
-
-/** Print the current receipt. */
-async function printReceipt(detail: LocalSaleDetail): Promise<void> {
-  // Generate receipt data from the immutable sale snapshot
-  const receiptData = generateReceiptData(detail, defaultPrinterConfig);
-
-  // Print via the printer module
-  try {
-    await printerModule.print(receiptData);
-  } catch (e) {
-    console.error('Print error:', e);
-    Alert.alert('Print error', 'Could not print receipt. Check printer connection.');
-  }
-}
+const PRINTER_ADDRESS = 'printer.address';
+const PRINTER_WIDTH = 'printer.width';
 
 function statusStyle(status: LocalSale['status']) {
   if (status === 'synced') {
@@ -88,7 +62,7 @@ function tenderLabel(type: string): string {
  * terminal, not from a later catalog or checkout-settings read. Upload status is shown
  * separately so a pending or rejected upload is visible without altering the receipt.
  */
-export function ReceiptModal({ db, clientSaleId, onClose, onRetry }: Props) {
+export function ReceiptModal({ db, clientSaleId, employeeName, onClose, onRetry }: Props) {
   const [detail, setDetail] = useState<LocalSaleDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -150,6 +124,43 @@ export function ReceiptModal({ db, clientSaleId, onClose, onRetry }: Props) {
   const sale = detail?.sale ?? null;
   const status = sale?.status ?? 'pending';
 
+  const [printer, setPrinter] = useState<{ address: string; width: PrinterWidth } | null>(null);
+  const [printerForm, setPrinterForm] = useState<{ address: string; width: PrinterWidth } | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const [printMessage, setPrintMessage] = useState<string | null>(null);
+  const [printedHere, setPrintedHere] = useState(false);
+  useEffect(() => {
+    setPrintMessage(null);
+    setPrintedHere(false);
+    setPrinterForm(null);
+    Promise.all([readSetting(db, PRINTER_ADDRESS), readSetting(db, PRINTER_WIDTH)]).then(
+      ([address, width]) => setPrinter(address ? { address, width: width === '48' ? 48 : 32 } : null),
+    );
+  }, [db, clientSaleId]);
+
+  async function print(target: { address: string; width: PrinterWidth }) {
+    if (!detail) return;
+    setPrinting(true);
+    setPrintMessage(null);
+    try {
+      const data = generateReceiptData(detail, employeeName(detail.sale.employeeUserId), printedHere);
+      await printReceipt(target.address, data, target.width);
+      if (target !== printer) {
+        await setSetting(db, PRINTER_ADDRESS, target.address.trim());
+        await setSetting(db, PRINTER_WIDTH, String(target.width));
+        setPrinter(target);
+      }
+      setPrinterForm(null);
+      setPrintedHere(true);
+      setPrintMessage('Sent to the printer.');
+    } catch (caught) {
+      // A printer problem never changes the sale; the receipt stays here to print again.
+      setPrintMessage(caught instanceof Error ? caught.message : 'The receipt could not be printed.');
+    } finally {
+      setPrinting(false);
+    }
+  }
+
   return (
     <Modal
       animationType="slide"
@@ -169,8 +180,18 @@ export function ReceiptModal({ db, clientSaleId, onClose, onRetry }: Props) {
             <Text style={styles.closeText}>Close</Text>
           </Pressable>
           {detail && sale ? (
-            <Pressable accessibilityRole="button" onPress={() => detail && printReceipt(detail)} style={styles.printButton}>
-              <Text style={styles.printButtonText}>Print</Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={printing}
+              onPress={() => {
+                const target = printerForm ?? printer;
+                if (target) print(target);
+                else setPrinterForm({ address: '', width: 32 });
+              }}
+              style={styles.printButton}
+              testID="print-receipt"
+            >
+              <Text style={styles.printButtonText}>{printing ? 'Printing…' : 'Print'}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -184,7 +205,7 @@ export function ReceiptModal({ db, clientSaleId, onClose, onRetry }: Props) {
             <Text style={styles.error}>{error}</Text>
           </View>
         ) : detail && sale ? (
-          <ScrollView contentContainerStyle={styles.content}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <View style={styles.statusRow}>
               <Text style={[styles.statusPill, statusStyle(status)]}>
                 {localSaleStatusLabel(status)}
@@ -215,11 +236,52 @@ export function ReceiptModal({ db, clientSaleId, onClose, onRetry }: Props) {
             ) : null}
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
+            {printMessage ? <Text style={styles.notice} testID="print-message">{printMessage}</Text> : null}
+            {printerForm ? (
+              <View style={styles.receipt} testID="printer-setup">
+                <Text style={styles.meta}>Printer address on this network (port 9100 if not given)</Text>
+                <TextInput
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  onChangeText={(address) => setPrinterForm({ ...printerForm, address })}
+                  placeholder="192.168.1.50"
+                  style={styles.input}
+                  testID="printer-address"
+                  value={printerForm.address}
+                />
+                <View style={styles.statusRow}>
+                  {([32, 48] as const).map((width) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      key={width}
+                      onPress={() => setPrinterForm({ ...printerForm, width })}
+                      style={[styles.closeButton, printerForm.width === width && styles.selected]}
+                    >
+                      <Text style={styles.closeText}>{width === 32 ? '58 mm paper' : '80 mm paper'}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={printing}
+                  onPress={() => print(printerForm)}
+                  style={styles.printButton}
+                  testID="printer-save"
+                >
+                  <Text style={styles.printButtonText}>Save and print</Text>
+                </Pressable>
+              </View>
+            ) : printer ? (
+              <Pressable accessibilityRole="button" onPress={() => setPrinterForm(printer)}>
+                <Text style={styles.meta}>Printer: {printer.address} · change</Text>
+              </Pressable>
+            ) : null}
 
             <View style={styles.receipt}>
               <Text style={styles.storeName}>{sale.storeName}</Text>
               <Text style={styles.meta}>{formatTimestamp(sale.clientCreatedAt)}</Text>
-              <Text style={styles.meta}>Employee: {sale.employeeEmail}</Text>
+              <Text style={styles.meta}>Employee: {employeeName(sale.employeeUserId)}</Text>
               <Text style={styles.meta} numberOfLines={1}>
                 Client sale: {sale.clientSaleId}
               </Text>
@@ -242,15 +304,20 @@ export function ReceiptModal({ db, clientSaleId, onClose, onRetry }: Props) {
                       {line.sku} · {line.quantity} × {line.unitPrice}
                     </Text>
                     {line.discount !== '0' ? (
-                      <Text style={styles.lineMeta}>\n                        Discount {formatConfiguredMoney(line.discount, sale.currencyScale)}\n                      </Text>
+                      <Text style={styles.lineMeta}>
+                        Discount {formatConfiguredMoney(line.discount, sale.currencyScale)}
+                      </Text>
                     ) : null}
                     {line.taxAmount !== '0' ? (
                       <Text style={styles.lineMeta}>
-                        Tax {formatConfiguredMoney(line.taxAmount, sale.currencyScale)} at{' '}\n                        {formatTaxRatePercent(line.taxRate)}
+                        Tax {formatConfiguredMoney(line.taxAmount, sale.currencyScale)} at{' '}
+                        {formatTaxRatePercent(line.taxRate)}
                       </Text>
                     ) : null}
                   </View>
-                  <Text style={styles.lineTotal}>\n                    {formatConfiguredMoney(line.lineTotal, sale.currencyScale)}\n                  </Text>
+                  <Text style={styles.lineTotal}>
+                    {formatConfiguredMoney(line.lineTotal, sale.currencyScale)}
+                  </Text>
                 </View>
               ))}
 
@@ -258,12 +325,16 @@ export function ReceiptModal({ db, clientSaleId, onClose, onRetry }: Props) {
 
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>Subtotal</Text>
-                <Text style={styles.totalValue}>\n                  {formatConfiguredMoney(sale.subtotal, sale.currencyScale)}\n                </Text>
+                <Text style={styles.totalValue}>
+                  {formatConfiguredMoney(sale.subtotal, sale.currencyScale)}
+                </Text>
               </View>
               {sale.discountTotal !== '0' ? (
                 <View style={styles.totalRow}>
                   <Text style={styles.totalLabel}>Discounts</Text>
-                  <Text style={styles.totalValue}>\n                    -{formatConfiguredMoney(sale.discountTotal, sale.currencyScale)}\n                  </Text>
+                  <Text style={styles.totalValue}>
+                    -{formatConfiguredMoney(sale.discountTotal, sale.currencyScale)}
+                  </Text>
                 </View>
               ) : null}
               <View style={styles.totalRow}>
@@ -271,11 +342,15 @@ export function ReceiptModal({ db, clientSaleId, onClose, onRetry }: Props) {
                   Tax ({formatTaxRatePercent(sale.taxRate)}
                   {sale.taxInclusive ? ', included' : ''})
                 </Text>
-                <Text style={styles.totalValue}>\n                  {formatConfiguredMoney(sale.taxTotal, sale.currencyScale)}\n                </Text>
+                <Text style={styles.totalValue}>
+                  {formatConfiguredMoney(sale.taxTotal, sale.currencyScale)}
+                </Text>
               </View>
               <View style={[styles.totalRow, styles.grandTotalRow]}>
                 <Text style={styles.grandTotalLabel}>Total {sale.currencyCode}</Text>
-                <Text style={styles.grandTotalValue}>\n                  {formatConfiguredMoney(sale.total, sale.currencyScale)}\n                </Text>
+                <Text style={styles.grandTotalValue}>
+                  {formatConfiguredMoney(sale.total, sale.currencyScale)}
+                </Text>
               </View>
 
               <View style={styles.divider} />
@@ -292,17 +367,23 @@ export function ReceiptModal({ db, clientSaleId, onClose, onRetry }: Props) {
                       <Text style={styles.lineMeta}>Result: {tender.externalResult}</Text>
                     ) : null}
                   </View>
-                  <Text style={styles.lineTotal}>\n                    {formatConfiguredMoney(tender.amount, sale.currencyScale)}\n                  </Text>
+                  <Text style={styles.lineTotal}>
+                    {formatConfiguredMoney(tender.amount, sale.currencyScale)}
+                  </Text>
                 </View>
               ))}
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>Tendered</Text>
-                <Text style={styles.totalValue}>\n                  {formatConfiguredMoney(sale.tendersTotal, sale.currencyScale)}\n                </Text>
+                <Text style={styles.totalValue}>
+                  {formatConfiguredMoney(sale.tendersTotal, sale.currencyScale)}
+                </Text>
               </View>
               {sale.changeTotal !== '0' ? (
                 <View style={styles.totalRow}>
                   <Text style={styles.totalLabel}>Change</Text>
-                  <Text style={styles.totalValue}>\n                  {formatConfiguredMoney(sale.changeTotal, sale.currencyScale)}\n                </Text>
+                  <Text style={styles.totalValue}>
+                  {formatConfiguredMoney(sale.changeTotal, sale.currencyScale)}
+                </Text>
                 </View>
               ) : null}
             </View>
@@ -437,5 +518,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#2c3e50',
     borderRadius: 6,
   },
+  input: {
+    borderWidth: 1,
+    borderColor: '#d4d4d8',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 15,
+    color: '#18181b',
+  },
+  selected: { borderColor: '#18181b', borderWidth: 2 },
   printButtonText: { color: '#ffffff', fontSize: 12, fontWeight: '600' },
 });

@@ -1,7 +1,7 @@
 import { Database } from '@nozbe/watermelondb';
 import type { DatabaseAdapter } from '@nozbe/watermelondb/adapters/type';
 
-import { AppSetting, InventoryBalance, LocalSale, LocalSaleLine, LocalSaleTender, Product, RemoteSale, RemoteSaleLine, RemoteSaleTender, SyncEvent, Variant } from './models';
+import { AppSetting, InventoryBalance, LocalSale, LocalSaleLine, LocalSaleTender, Product, RemoteSale, RemoteSaleLine, RemoteSaleTender, StoreShift, SyncEvent, Variant } from './models';
 
 export const modelClasses = [
   Product,
@@ -15,6 +15,7 @@ export const modelClasses = [
   RemoteSaleLine,
   RemoteSaleTender,
   InventoryBalance,
+  StoreShift,
 ];
 
 /**

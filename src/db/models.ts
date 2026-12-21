@@ -791,3 +791,63 @@ export class LocalSaleTender extends Model {
     this._setRaw('created_at', value);
   }
 }
+
+export class StoreShift extends Model {
+  static table = 'store_shifts';
+
+  get shiftId(): string {
+    return this._getRaw('shift_id') as string;
+  }
+  set shiftId(value: string) {
+    this._setRaw('shift_id', value);
+  }
+
+  get storeId(): string {
+    return this._getRaw('store_id') as string;
+  }
+  set storeId(value: string) {
+    this._setRaw('store_id', value);
+  }
+
+  get deviceId(): string {
+    return this._getRaw('device_id') as string;
+  }
+  set deviceId(value: string) {
+    this._setRaw('device_id', value);
+  }
+
+  get employeeUserId(): string {
+    return this._getRaw('employee_user_id') as string;
+  }
+  set employeeUserId(value: string) {
+    this._setRaw('employee_user_id', value);
+  }
+
+  get status(): string {
+    return this._getRaw('status') as string;
+  }
+  set status(value: string) {
+    this._setRaw('status', value);
+  }
+
+  get openedAt(): number {
+    return this._getRaw('opened_at') as number;
+  }
+  set openedAt(value: number) {
+    this._setRaw('opened_at', value);
+  }
+
+  get closedAt(): number | null {
+    return this._getRaw('closed_at') as number | null;
+  }
+  set closedAt(value: number | null) {
+    this._setRaw('closed_at', value);
+  }
+
+  get closedBy(): string | null {
+    return this._getRaw('closed_by') as string | null;
+  }
+  set closedBy(value: string | null) {
+    this._setRaw('closed_by', value);
+  }
+}

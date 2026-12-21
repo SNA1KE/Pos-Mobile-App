@@ -170,7 +170,7 @@ function parseEvent(value: unknown, index: number): CatalogEvent {
     throw new CatalogProtocolError(`events[${index}].payload must be an object`);
   }
   const aggregateType = requireString(value.aggregateType, `events[${index}].aggregateType`);
-  const supported = aggregateType === 'product' || aggregateType === 'sale' || aggregateType === 'inventory';
+  const supported = aggregateType === 'product' || aggregateType === 'sale' || aggregateType === 'inventory' || aggregateType === 'shift';
   if (!supported) {
     throw new CatalogProtocolError(`events[${index}] has unsupported aggregate type: ${aggregateType}`);
   }

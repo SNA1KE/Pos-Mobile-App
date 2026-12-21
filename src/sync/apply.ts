@@ -1,9 +1,9 @@
 import { Q } from '@nozbe/watermelondb';
 import type { Database } from '@nozbe/watermelondb';
 
-import { InventoryBalance, LocalSale, Product, RemoteSale, RemoteSaleLine, RemoteSaleTender, SyncEvent, Variant } from '../db/models';
+import { InventoryBalance, LocalSale, Product, RemoteSale, RemoteSaleLine, RemoteSaleTender, StoreShift, SyncEvent, Variant } from '../db/models';
 import type { InventorySnapshotResponse } from './api';
-import { readCursor, readSetting, setCursorInWriter, SETTING_KEYS } from '../db/settings';
+import { readCursor, readSetting, setCursorInWriter, setSettingInWriter, SETTING_KEYS } from '../db/settings';
 
 import type { CatalogEvent, CatalogPage, RemoteProduct, RemoteVariant } from './types';
 import { CatalogProtocolError } from './types';
@@ -61,8 +61,14 @@ export async function applyEventsPage(
           throw new CatalogProtocolError('product event missing product payload');
         }
         await upsertProduct(db, event.product);
-      } else if (event.aggregateType === 'sale') {
-        await applySaleCompletedEvent(db, event);
+      } else if (event.aggregateType === 'sale' || event.aggregateType === 'shift') {
+        // Events cover the whole business; a till keeps only its own store's sales and drawers.
+        const storeId = (event.payload as { storeId?: unknown }).storeId;
+        if (storeId === page.storeId) {
+          await (event.aggregateType === 'sale'
+            ? applySaleCompletedEvent(db, event)
+            : applyShiftEvent(db, event));
+        }
       } else if (event.aggregateType === 'inventory') {
         await applyInventoryAdjustedEvent(db, event);
       } else {
@@ -125,7 +131,6 @@ export async function applyInventorySnapshot(
         record.lastAppliedPosition = snapshot.cursorWatermark;
       });
     }
-    const { setSettingInWriter } = await import('../db/settings');
     const key = `${SETTING_KEYS.inventorySnapshotWatermark}${storeId}`;
     await setSettingInWriter(db, key, snapshot.cursorWatermark);
     await setSettingInWriter(db, `inventory.snapshot_id.${storeId}`, snapshot.snapshotId);
@@ -225,6 +230,35 @@ async function applySaleCompletedEvent(db: Database, event: CatalogEvent): Promi
       record.reference = t.reference ? String(t.reference) : null;
     });
   }
+}
+
+async function applyShiftEvent(db: Database, event: CatalogEvent): Promise<void> {
+  const p = event.payload as Record<string, unknown>;
+  const shiftId = String(p.shiftId ?? event.aggregateId);
+  const values = (record: StoreShift) => {
+    record.status = String(p.status ?? 'open');
+    record.closedAt = p.closedAt ? Date.parse(String(p.closedAt)) : null;
+    record.closedBy = p.closedBy ? String(p.closedBy) : null;
+  };
+  const [existing] = await db
+    .get<StoreShift>('store_shifts')
+    .query(Q.where('shift_id', shiftId))
+    .fetch();
+  if (existing) {
+    // A closed drawer never reopens, whatever order events are replayed in.
+    if (existing.status !== 'closed') {
+      await existing.update(values);
+    }
+    return;
+  }
+  await db.get<StoreShift>('store_shifts').create((record) => {
+    record.shiftId = shiftId;
+    record.storeId = String(p.storeId);
+    record.deviceId = String(p.deviceId ?? '');
+    record.employeeUserId = String(p.employeeUserId ?? '');
+    record.openedAt = Date.parse(String(p.openedAt));
+    values(record);
+  });
 }
 
 async function applyInventoryAdjustedEvent(db: Database, event: CatalogEvent): Promise<void> {

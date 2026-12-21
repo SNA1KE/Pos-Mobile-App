@@ -1,6 +1,7 @@
 import type { SaleFetchLike } from '../sales/api';
 import { normalizeBaseUrl, SyncNetworkError } from '../sync/api';
 
+import { parseOfflinePass, type OfflinePass } from './offline';
 import {
   parseEmployeeSession,
   parseShift,
@@ -11,8 +12,9 @@ import {
 /**
  * Online employee and shift endpoints.
  *
- * PIN login is online-only. Shift open/close also require the server because expected
- * cash and variance are authoritative there. Between those calls, sales remain fully
+ * PIN login is online; it also returns an offline pass (ops/offline.ts) so the employee
+ * can sign in here later without internet. Closing a drawer requires the server because
+ * expected cash and variance are authoritative there. Between those calls, sales remain fully
  * offline and carry the employee-session token that was issued online.
  */
 
@@ -131,14 +133,21 @@ export interface LoginEmployeeOptions extends OpsOptions {
   pin: string;
 }
 
-export async function loginEmployee(options: LoginEmployeeOptions): Promise<OpsEmployeeSession> {
+export async function loginEmployeeWithPass(
+  options: LoginEmployeeOptions,
+): Promise<{ session: OpsEmployeeSession; offlinePass: OfflinePass | null }> {
   const body = await request({
     ...options,
     method: 'POST',
     path: '/api/sync/employees/login',
     body: { employeeUserId: options.employeeUserId, pin: options.pin },
   });
-  return parseEmployeeSession(body);
+  const session = parseEmployeeSession(body);
+  return { session, offlinePass: parseOfflinePass(body, session) };
+}
+
+export async function loginEmployee(options: LoginEmployeeOptions): Promise<OpsEmployeeSession> {
+  return (await loginEmployeeWithPass(options)).session;
 }
 
 export async function logoutEmployee(

@@ -101,8 +101,8 @@ export function EmployeeLoginScreen({
 
         <View style={styles.notice}>
           <Text style={styles.noticeText}>
-            PIN sign-in requires a connection. Once signed in, this employee session can
-            keep recording sales offline until it expires or the shift closes.
+            Without internet, employees who signed in on this till in the last 7 days can still
+            sign in with their PIN and open a drawer. Closing a drawer needs internet.
           </Text>
         </View>
 

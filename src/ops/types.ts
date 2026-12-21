@@ -3,7 +3,8 @@
  *
  * An employee session is issued only by the online PIN endpoint. It is cached so a
  * terminal that loses connectivity can keep using the session it already proved
- * online; this is not offline PIN authentication. The raw token is stored in the
+ * online. `offline` marks a sign-in made without internet with an offline pass (see
+ * ops/offline.ts); such a session cannot close a drawer. The raw token is stored in the
  * app-private database (the same place as the device credential) so queued sales can
  * be uploaded with the exact session that recorded them.
  */
@@ -19,6 +20,7 @@ export interface OpsEmployeeSession {
   deviceId: string;
   expiresAt: number;
   signedInAt: number;
+  offline?: boolean;
 }
 
 export interface OpsShift {
@@ -198,6 +200,9 @@ export function parseState(value: string): OpsState {
         typeof parsed.employeeSession.expiresAt === 'number'
           ? parsed.employeeSession.expiresAt
           : Date.parse(parsed.employeeSession.expiresAt as string);
+      if (parsed.employeeSession.offline === true) {
+        employeeSession.offline = true;
+      }
     }
     if (isRecord(parsed.shift)) {
       shift = parseShift(parsed.shift);
